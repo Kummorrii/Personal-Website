@@ -693,6 +693,161 @@
   margin-bottom: 1.5rem;
 }
 
+.modal__tabs {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.modal__tab {
+  padding: 0.65rem 0.9rem;
+  color: var(--text-muted);
+  border-bottom: 2px solid transparent;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.modal__tab:hover,
+.modal__tab--active {
+  color: var(--text-primary);
+}
+
+.modal__tab--active {
+  border-bottom-color: var(--accent);
+}
+
+.competition-entry {
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.competition-gallery {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(155deg, var(--glass-bg-strong), var(--glass-bg));
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+}
+
+.competition-gallery__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.competition-gallery__backdrop img {
+  position: absolute;
+  inset: -28px;
+  width: calc(100% + 56px);
+  height: calc(100% + 56px);
+  max-width: none;
+  object-fit: cover;
+  filter: blur(24px) brightness(0.68) saturate(1.35);
+}
+
+.competition-gallery::after {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.025) 28%, transparent 54%),
+    linear-gradient(315deg, rgba(255, 255, 255, 0.07), transparent 42%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 0 28px rgba(255, 255, 255, 0.04);
+  content: '';
+  pointer-events: none;
+}
+
+.competition-entry__image {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+}
+
+.competition-gallery__dots {
+  position: absolute;
+  left: 50%;
+  bottom: 0.8rem;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(8, 9, 12, 0.68);
+  backdrop-filter: blur(8px);
+  transform: translateX(-50%);
+}
+
+.competition-gallery__dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  transition: width var(--transition-fast), background var(--transition-fast);
+}
+
+.competition-gallery__dot:hover {
+  background: var(--text-primary);
+}
+
+.competition-gallery__dot--active {
+  width: 20px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.competition-gallery__dot:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 3px;
+}
+
+.competition-entry__details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.15rem;
+}
+
+.competition-entry__title {
+  margin-bottom: 0.5rem;
+  color: var(--text-primary);
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+
+.competition-project {
+  margin-top: 1.5rem;
+}
+
+.competition-project__heading {
+  margin-bottom: 0.85rem;
+  color: var(--text-primary);
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  font-weight: 500;
+}
+
+.competition-project .modal__grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .modal__bio {
   font-size: 1.02rem;
   line-height: 1.75;

@@ -1,4 +1,3 @@
-<<<<<<< Updated upstream
 import { render, screen } from '@testing-library/react';
 import App from './App';
 
@@ -6,7 +5,6 @@ test('renders learn react link', () => {
   render(<App />);
   const linkElement = screen.getByText(/learn react/i);
   expect(linkElement).toBeInTheDocument();
-=======
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import App from './App';
@@ -53,6 +51,9 @@ test('fades the centered hero in, moves it home, then reveals the page', () => {
   }
 });
 
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import ProjectsModal from './ProjectsModal';
+
 test('opens the competitions tab and shows the hackathon entry', () => {
   jest.useFakeTimers();
 
@@ -98,5 +99,4 @@ test('opens the competitions tab and shows the hackathon entry', () => {
   } finally {
     jest.useRealTimers();
   }
->>>>>>> Stashed changes
 });

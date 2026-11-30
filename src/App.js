@@ -12,7 +12,7 @@ import StackModal from './StackModal';
 const bio =
   "Hi, I am Glenn Michael L. Orlanes, Second-year BSIT Student studying in Cebu Institute of Technology - University. I have a huge passion for anything tech related such as devices, programming, cybersecurity and more. I am also a massive gamer.";
 const interests = [
-  'Gaming',~
+  'Gaming',
   'Programming',
   'Manhwas/Manga',
   'Anime',
@@ -76,6 +76,23 @@ const projects = [
     href: 'https://github.com/Kummorrii/f1-race-predictor',
   },
 ];
+
+const competitionProject = {
+  id: 'asa-g',
+  title: 'ASA — “Asa ta padulong?”',
+  role: 'Developer · 2026',
+  team: 'Team project · 3rd place, Malfunction 2026',
+  description:
+    'A Cebu-inspired trip-planning app that intentionally makes journeys more complicated, combining map planning, simulated travel, changing traffic, and humorous Bisaya-English interactions.',
+  bullets: [
+    'Builds interactive trip planning with live map search and routing.',
+    'Adds simulated travel, changing traffic conditions, and route redirection.',
+    'Uses humorous messages and interactive CAPTCHA challenges to make each journey delightfully inconvenient.',
+  ],
+  tags: ['React', 'JavaScript', 'Maps', 'Team project', 'Hackathon'],
+  href: 'https://github.com/Kummorrii/asa-g',
+  liveHref: 'https://asa-phi-five.vercel.app/',
+};
 
 const socialLinks = [
   { id: 'instagram', label: 'Instagram', handle: '@cigglen', href: 'https://www.instagram.com/cigglen/', icon: <FaInstagram /> },
@@ -196,7 +213,11 @@ function App() {
       </span>
 
       {projectsOpen && (
-        <ProjectsModal projects={projects} onClose={() => setProjectsOpen(false)} />
+        <ProjectsModal
+          projects={projects}
+          competitionProject={competitionProject}
+          onClose={() => setProjectsOpen(false)}
+        />
       )}
 
       {aboutOpen && (

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import './App.css';
 import { FaFacebook, FaInstagram, FaGithub } from 'react-icons/fa';
 import ParticleField from './ParticleField';
@@ -101,18 +101,56 @@ const socialLinks = [
 ];
 
 function App() {
-  const [pageReady, setPageReady] = useState(false);
+  const [introPhase, setIntroPhase] = useState('opening');
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [stackOpen, setStackOpen] = useState(false);
+  const heroRef = useRef(null);
 
   useEffect(() => {
-    const t = setTimeout(() => setPageReady(true), 150);
-    return () => clearTimeout(t);
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setIntroPhase('ready');
+      return undefined;
+    }
+
+    const hero = heroRef.current;
+    if (!hero) return undefined;
+
+    const heroRect = hero.getBoundingClientRect();
+    if (!heroRect.width || !heroRect.height) {
+      setIntroPhase('ready');
+      return undefined;
+    }
+
+    const scale = Math.min(
+      1,
+      (window.innerWidth - 40) / heroRect.width,
+      (window.innerHeight - 40) / heroRect.height
+    );
+    const translateX = window.innerWidth / 2 - heroRect.left - heroRect.width / 2;
+    const translateY = window.innerHeight / 2 - heroRect.top - heroRect.height / 2;
+    hero.style.setProperty('--intro-x', `${translateX}px`);
+    hero.style.setProperty('--intro-y', `${translateY}px`);
+    hero.style.setProperty('--intro-scale', scale);
+
+    const centerTimer = window.setTimeout(() => setIntroPhase('centered'), 350);
+    const moveTimer = window.setTimeout(() => setIntroPhase('moving'), 1450);
+    const revealTimer = window.setTimeout(() => setIntroPhase('revealing'), 2380);
+    const readyTimer = window.setTimeout(() => setIntroPhase('ready'), 4850);
+
+    return () => {
+      window.clearTimeout(centerTimer);
+      window.clearTimeout(moveTimer);
+      window.clearTimeout(revealTimer);
+      window.clearTimeout(readyTimer);
+      hero.style.removeProperty('--intro-x');
+      hero.style.removeProperty('--intro-y');
+      hero.style.removeProperty('--intro-scale');
+    };
   }, []);
 
   return (
-    <div className={`app ${pageReady ? 'app--ready' : 'app--intro'}`}>
+    <div className={`app app--intro app--intro-${introPhase}`} aria-busy={introPhase !== 'ready'}>
       <div className="bg-static" aria-hidden="true" />
       <ParticleField />
 
@@ -126,7 +164,7 @@ function App() {
       </a>
 
       <div className="tile-grid">
-        <main className="glass-card tile tile--name" id="hero" role="main">
+        <main ref={heroRef} className="glass-card tile tile--name" id="hero" role="main">
           <div className="hero__photo-wrap">
             <div className="hero__photo-glow" aria-hidden="true" />
             <img

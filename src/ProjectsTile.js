@@ -17,7 +17,7 @@ function ProjectsTile({ projects, onOpen }) {
     >
       <div className="tile__head">
         <div>
-          <span className="expandable-card__eyebrow">Projects</span>
+          <span className="expandable-card__eyebrow">Projects &amp; Competitions</span>
           <h3 className="expandable-card__title">Systems, products, &amp; creative builds.</h3>
         </div>
         <span className="tile__open-icon" aria-hidden="true">

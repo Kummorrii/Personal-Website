@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#347fd5"/>
+      <stop offset=".56" stop-color="#79b5f0"/>
+      <stop offset="1" stop-color="#d8eaf8"/>
+    </linearGradient>
+    <linearGradient id="hill" x2=".1" y2="1">
+      <stop stop-color="#80bd28"/>
+      <stop offset=".44" stop-color="#55a51d"/>
+      <stop offset="1" stop-color="#28711b"/>
+    </linearGradient>
+    <linearGradient id="foreground" x2="0" y2="1">
+      <stop stop-color="#438a1c"/>
+      <stop offset="1" stop-color="#174f19"/>
+    </linearGradient>
+    <filter id="cloud-soft" x="-.2" y="-.5" width="1.4" height="2">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <filter id="paper-grain">
+      <feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="2" seed="12"/>
+      <feColorMatrix values=".5 0 0 0 .45 .5 0 0 0 .44 .5 0 0 0 .4 0 0 0 .1 0"/>
+    </filter>
+    <linearGradient id="cloud-highlight" x2="0" y2="1">
+      <stop stop-color="#fff" stop-opacity=".98"/>
+      <stop offset="1" stop-color="#e8f2f8" stop-opacity=".68"/>
+    </linearGradient>
+    <g id="cloud">
+      <ellipse cx="0" cy="30" rx="115" ry="34" fill="#d5e4ee" opacity=".55" filter="url(#cloud-soft)"/>
+      <g fill="url(#cloud-highlight)">
+        <ellipse cx="-62" cy="16" rx="45" ry="29"/>
+        <ellipse cx="-21" cy="-2" rx="54" ry="43"/>
+        <ellipse cx="35" cy="1" rx="58" ry="48"/>
+        <ellipse cx="82" cy="19" rx="42" ry="30"/>
+        <ellipse cx="5" cy="20" rx="99" ry="35"/>
+      </g>
+    </g>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <g opacity=".84">
+    <use href="#cloud" transform="translate(230 175) scale(.8)"/>
+    <use href="#cloud" transform="translate(700 90) scale(.7)"/>
+    <use href="#cloud" transform="translate(1080 205) scale(1.05)"/>
+    <use href="#cloud" transform="translate(1450 115) scale(.68)"/>
+    <use href="#cloud" transform="translate(480 355) scale(.58)" opacity=".7"/>
+    <use href="#cloud" transform="translate(1335 375) scale(.62)" opacity=".72"/>
+  </g>
+  <path d="M0 535 C210 478 385 504 574 474 C790 440 1004 472 1180 505 C1350 537 1481 490 1600 468 L1600 900 L0 900Z" fill="#668e49" opacity=".62"/>
+  <path d="M0 500 C193 467 366 476 546 448 C762 414 974 430 1150 478 C1329 526 1477 478 1600 452 L1600 900 L0 900Z" fill="url(#hill)"/>
+  <path d="M0 738 C225 699 395 723 592 693 C816 660 1032 686 1204 724 C1370 761 1510 728 1600 709 L1600 900 L0 900Z" fill="url(#foreground)"/>
+  <path d="M0 750 C230 706 415 735 595 702 C831 660 1027 696 1216 733 C1395 768 1516 741 1600 723" fill="none" stroke="#b2cf68" stroke-opacity=".24" stroke-width="8"/>
+  <g fill="#d6e45a" opacity=".62">
+    <circle cx="110" cy="816" r="3"/><circle cx="265" cy="781" r="2"/><circle cx="435" cy="844" r="3"/>
+    <circle cx="690" cy="792" r="2"/><circle cx="875" cy="860" r="3"/><circle cx="1065" cy="802" r="2"/>
+    <circle cx="1282" cy="846" r="3"/><circle cx="1506" cy="786" r="2"/>
+  </g>
+  <rect width="1600" height="900" filter="url(#paper-grain)" opacity=".15"/>
+</svg>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="paper" x2=".7" y2="1">
+      <stop stop-color="#fffefa"/>
+      <stop offset=".55" stop-color="#f1eee7"/>
+      <stop offset="1" stop-color="#d8d2c8"/>
+    </linearGradient>
+    <filter id="shadow" x="-.25" y="-.2" width="1.6" height="1.6">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <filter id="crumple" x="-.04" y="-.04" width="1.08" height="1.08">
+      <feTurbulence type="fractalNoise" baseFrequency=".025" numOctaves="3" seed="7" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="draft-grid" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(-8)">
+      <path d="M22 0H0V22" fill="none" stroke="#765c60" stroke-opacity=".23" stroke-width=".8"/>
+    </pattern>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency=".82" numOctaves="2" seed="3"/>
+      <feColorMatrix values=".55 0 0 0 .3 .55 0 0 0 .28 .55 0 0 0 .25 0 0 0 .12 0"/>
+    </filter>
+  </defs>
+  <rect x="22" y="24" width="212" height="212" rx="3" fill="#000" opacity=".24" filter="url(#shadow)"/>
+  <g transform="rotate(-5 128 128)" filter="url(#crumple)">
+    <path d="M28 20 L229 25 L236 222 L22 234Z" fill="url(#paper)" stroke="#c5beb4" stroke-width="2"/>
+    <path d="M28 20 L229 25 L236 222 L22 234Z" fill="url(#draft-grid)"/>
+    <path d="M28 20 L229 25 L236 222 L22 234Z" fill="#978779" opacity=".24" filter="url(#grain)"/>
+    <path d="M37 39 C71 20 100 23 126 36 M30 178 C64 160 90 166 113 190 M149 29 C166 50 181 51 214 42 M149 223 C180 198 201 201 231 211" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="4"/>
+  </g>
+  <g fill="#32151d" stroke="#32151d" stroke-linejoin="round" font-family="Georgia, 'Times New Roman', serif" font-weight="900">
+    <text x="43" y="122" font-size="133" transform="rotate(-9 82 100)">G</text>
+    <text x="112" y="164" font-size="113" transform="rotate(7 165 130)">M</text>
+    <text x="85" y="229" font-size="119" transform="rotate(-8 123 198)">O</text>
+  </g>
+  <g fill="none" stroke="#f4ece6" stroke-opacity=".32" stroke-width="2">
+    <path d="M58 67l22 4m30 30l-18 17m65-58l-13 22m-44 66l21 8m64-10l13 22M74 205l19-14"/>
+  </g>
+</svg>

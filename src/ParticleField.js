@@ -69,7 +69,7 @@ function ParticleField({ density = 70 }) {
           const dy = p.y - q.y;
           const dist = Math.sqrt(dx * dx + dy * dy);
           if (dist < LINK_DIST) {
-            ctx.strokeStyle = `rgba(255, 255, 255, ${0.06 * (1 - dist / LINK_DIST)})`;
+            ctx.strokeStyle = `rgba(226, 199, 163, ${0.055 * (1 - dist / LINK_DIST)})`;
             ctx.lineWidth = 1;
             ctx.beginPath();
             ctx.moveTo(p.x, p.y);
@@ -84,7 +84,7 @@ function ParticleField({ density = 70 }) {
         const alpha = 0.35 + Math.sin(p.twinkle) * 0.25;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0.1, alpha)})`;
+        ctx.fillStyle = `rgba(226, 199, 163, ${Math.max(0.1, alpha)})`;
         ctx.fill();
       }
 

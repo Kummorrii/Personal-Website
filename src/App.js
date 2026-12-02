@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './App.css';
+import PixelField from './PixelField';
 import { FaFacebook, FaInstagram, FaGithub } from 'react-icons/fa';
-import ParticleField from './ParticleField';
 import TechStackTicker from './TechStack';
 import ProjectsTile from './ProjectsTile';
 import ProjectsModal from './ProjectsModal';
@@ -152,7 +152,7 @@ function App() {
   return (
     <div className={`app app--intro app--intro-${introPhase}`} aria-busy={introPhase !== 'ready'}>
       <div className="bg-static" aria-hidden="true" />
-      <ParticleField />
+      <PixelField />
 
       <span className="corner-text corner-text--left">Glenn Michael Orlanes</span>
       <a

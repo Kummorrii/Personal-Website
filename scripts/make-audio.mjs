@@ -566,26 +566,95 @@ function funk(bright) {
 }
 
 // ---------- Sound effects ----------
-const sweep = (f0, f1, len, q, curve = 1) => {
-  const f = new SVF();
-  return (t) => {
-    const k = clamp01(t / len) ** curve;
-    return f.run(noise(), f0 * (f1 / f0) ** k, q).bp;
-  };
-};
 const tone =
   (f, d, fm = 0) =>
   (t) =>
     Math.sin(TAU * f * t + fm * Math.exp(-t * 60) * Math.sin(TAU * f * 2.7 * t)) * Math.exp(-t * d) * Math.min(1, t * 2500);
-// Small and soft: taps, air and a few quiet bells. No static, no buzz.
+// Small and soft: taps and quiet bells for the little things, and a pocket-sized funk band for
+// moving between pages. Everything has a pitch: noise sweeps sound like sand.
 const tap = (x, t, g = 1, f = 1500) => {
   x.put(t, 0.05, tone(f, 95, 0.5), 0.2 * g);
   x.put(t, 0.04, tone(f * 0.42, 110), 0.25 * g);
 };
-const air = (x, t, len, f0, f1, g, pan = 0) => {
-  const s = sweep(f0, f1, len, 0.7);
-  x.put(t, len, (u) => s(u) * Math.sin(Math.PI * clamp01(u / len)) ** 1.5 * g, 1, pan);
+// A thump under the big moments
+const thump = (x, t, g = 1, low = 46) => {
+  let p = 0;
+  x.put(
+    t,
+    0.32,
+    (u) => {
+      p += (low + 130 * Math.exp(-u * 38)) / SR;
+      return Math.sin(TAU * p) * Math.exp(-u * 11) * Math.min(1, u * 900);
+    },
+    0.62 * g,
+  );
 };
+// A synth gliding from one note to another, m0 to m1
+const zip = (m0, m1, len, bright = 5) => {
+  const f = new SVF();
+  let p = 0;
+  return (t) => {
+    const k = clamp01(t / len),
+      freq = hz(m0 + (m1 - m0) * k * k * (3 - 2 * k));
+    p += freq / SR;
+    const v = saw(p, freq / SR) * 0.5 + Math.sin(TAU * p) * 0.6;
+    return f.run(v, Math.min(5200, freq * bright), 1.3).lp * Math.sin(Math.PI * k) ** 0.6;
+  };
+};
+// A record scratch, made from a pitched voice pushed back and forth
+const scratch = (x, t, g = 1, pan = 0) => {
+  zipAt(x, t, 53, 74, 0.075, 0.34 * g, pan);
+  zipAt(x, t + 0.07, 76, 58, 0.085, 0.3 * g, pan);
+};
+const zipAt = (x, t, m0, m1, len, g, pan = 0, bright = 5) => x.put(t, len, zip(m0, m1, len, bright), g, pan);
+// A round arcade blip
+const blip = (x, t, m, g = 1, pan = 0) =>
+  x.put(
+    t,
+    0.2,
+    (u) => {
+      const f = hz(m),
+        a = Math.exp(-u * 19) * Math.min(1, u * 1500);
+      return (Math.sin(TAU * f * u) + 0.32 * Math.sin(TAU * f * 3 * u) * Math.exp(-u * 30) + 0.2 * Math.sin(TAU * f * 2 * u)) * a;
+    },
+    0.15 * g,
+    pan,
+  );
+// A short funk chord whose filter snaps shut
+const stab = (x, t, notes, len, g = 1) =>
+  notes.forEach((m, i) =>
+    [-0.06, 0.06].forEach((off) => {
+      const f = new SVF(),
+        freq = hz(m + off);
+      let p = i * 0.37 + off;
+      x.put(
+        t,
+        len + 0.12,
+        (u) => {
+          p += freq / SR;
+          return f.run(saw(p, freq / SR), 500 + 3600 * Math.exp(-u * 13), 1).lp * env(u, 0.003, len * 0.4, len * 0.6 + 0.1);
+        },
+        0.085 * g,
+        off * 8,
+      );
+    }),
+  );
+// A plucked bass note with a little growl
+const bass = (x, t, m, len, g = 1) => {
+  const f = new SVF(),
+    freq = hz(m);
+  let p = 0;
+  x.put(
+    t,
+    len + 0.08,
+    (u) => {
+      p += freq / SR;
+      return f.run(saw(p, freq / SR) * 0.6 + Math.sin(TAU * p) * 0.7, 240 + 2100 * Math.exp(-u * 24), 1.6).lp * env(u, 0.002, len, 0.07);
+    },
+    0.42 * g,
+  );
+};
+// name: [seconds, recipe, volume]
 const SFX = {
   tick: [0.08, (x) => tap(x, 0, 0.7, 1900)],
   fuzz: [0.08, (x) => tap(x, 0, 0.7, 1300)],
@@ -615,37 +684,61 @@ const SFX = {
   dive: [
     2.4,
     (x) => {
-      // The name slams in, a breath, then a soft landing at 1.15s
-      air(x, 0, 0.2, 900, 3200, 0.5, -0.4);
-      tap(x, 0.1, 1.5, 700);
-      x.put(0.1, 0.35, sub(52, 0.12, 90), 0.4);
-      x.put(0.11, 0.6, bell(77), 0.07, 0.3);
-      air(x, 0.4, 0.95, 300, 2600, 0.6);
-      x.put(1.15, 0.9, sub(34, 0.4, 46), 0.38);
-      [65, 72, 79].forEach((m, i) => x.put(1.17 + i * 0.07, 1.1, bell(m), 0.09, (i - 1) * 0.4));
+      // Scratch and hit as the name slams in, a climbing run as the camera falls, then it lands at 1.15s
+      scratch(x, 0, 0.9, -0.3);
+      thump(x, 0.12);
+      bass(x, 0.12, 41, 0.13);
+      stab(x, 0.12, [60, 63, 68, 72], 0.16);
+      [65, 68, 70, 72, 75, 77, 80, 84].forEach((m, i) =>
+        blip(x, 0.46 + i * 0.082 - i * i * 0.0014, m, 0.5 + i * 0.075, i % 2 ? 0.35 : -0.35),
+      );
+      zipAt(x, 0.5, 41, 65, 0.6, 0.12, 0, 4);
+      thump(x, 1.15, 1.15, 40);
+      bass(x, 1.15, 29, 0.34, 1.1);
+      stab(x, 1.15, [56, 60, 63, 67], 0.34, 1.1);
+      x.put(1.17, 1.1, bell(84), 0.07, 0.35);
+      x.put(1.26, 1.1, bell(79), 0.05, -0.35);
     },
+    0.74,
   ],
   surface: [
-    0.9,
+    0.7,
     (x) => {
-      air(x, 0, 0.7, 2400, 300, 0.5);
-      [79, 72].forEach((m, i) => x.put(0.1 + i * 0.09, 0.7, bell(m), 0.07, 0.3 - i * 0.6));
+      // The run again, tumbling back down
+      [80, 75, 72, 68].forEach((m, i) => blip(x, i * 0.06, m, 0.95 - i * 0.08, 0.4 - i * 0.26));
+      thump(x, 0.25, 0.7);
+      bass(x, 0.25, 41, 0.12, 0.8);
+      stab(x, 0.25, [60, 63, 67], 0.14, 0.7);
     },
+    0.64,
   ],
   warp: [
-    0.6,
+    0.55,
     (x) => {
-      air(x, 0, 0.36, 600, 2600, 0.45);
-      x.put(0.08, 0.5, bell(77), 0.08);
+      // From one project to the next
+      scratch(x, 0, 0.75);
+      thump(x, 0.13, 0.7);
+      bass(x, 0.13, 41, 0.09, 0.8);
+      blip(x, 0.13, 77, 0.8, -0.2);
+      blip(x, 0.2, 84, 0.8, 0.2);
     },
+    0.64,
   ],
   wipe: [
-    0.62,
+    0.85,
     (x) => {
-      air(x, 0, 0.45, 500, 3000, 0.45, -0.3);
-      air(x, 0.08, 0.45, 500, 3000, 0.35, 0.3);
-      tap(x, 0.46, 1, 1000);
+      // In and out of the TV room: a two-hit bass lick, then the chord
+      scratch(x, 0, 0.8, 0.2);
+      thump(x, 0.14, 0.85);
+      bass(x, 0.14, 41, 0.08);
+      bass(x, 0.26, 44, 0.06, 0.85);
+      thump(x, 0.35, 0.8);
+      bass(x, 0.35, 46, 0.16);
+      stab(x, 0.35, [61, 65, 68, 72], 0.2);
+      blip(x, 0.35, 80, 0.6, 0.3);
+      blip(x, 0.43, 84, 0.6, -0.3);
     },
+    0.54,
   ],
   tv: [
     0.55,
@@ -729,9 +822,9 @@ if (wanted('sfx')) {
     total = Object.values(SFX).reduce((s, [d]) => s + d + gap, gap),
     sheet = new Track(Math.ceil(total * SR));
   let t0 = gap;
-  for (const [name, [dur, make]] of Object.entries(SFX)) {
+  for (const [name, [dur, make, volume = 1]] of Object.entries(SFX)) {
     const x = new Track(Math.ceil((dur + 0.05) * SR));
-    make({ put: (t, d, f, g, p) => x.put(t, Math.min(d, dur - t), f, g, p) });
+    make({ put: (t, d, f, g, p) => x.put(t, Math.min(d, dur - t), f, g * volume, p) });
     const fade = 0.02 * SR,
       len = Math.round(dur * SR),
       s = Math.round(t0 * SR);

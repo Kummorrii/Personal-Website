@@ -5,7 +5,12 @@ function Actions({ links }) {
   return (
     <div className="act" style={{ '--i': 4 }}>
       {links.map(([label, href], i) => (
-        <a key={label} className={i ? 'btn alt' : 'btn'} href={href} {...(href.startsWith('http') && { target: '_blank', rel: 'noopener noreferrer' })}>
+        <a
+          key={label}
+          className={i ? 'btn alt' : 'btn'}
+          href={href}
+          {...(href.startsWith('http') && { target: '_blank', rel: 'noopener noreferrer' })}
+        >
           {label}
         </a>
       ))}
@@ -22,7 +27,7 @@ const Points = ({ items }) => (
 );
 
 // The text for whichever page is open
-export default function Info({ page, late, onPick, onHover }) {
+export default function Info({ page, late, track, onPick, onHover, onTrack }) {
   const p = pages[page];
 
   if (p.kind === 'hollow') {
@@ -31,14 +36,18 @@ export default function Info({ page, late, onPick, onHover }) {
         <h1 className={plateClass(page)} tabIndex={-1}>
           <Nameplate page={page} />
         </h1>
-        <p className="lead" style={{ '--i': 1 }}>{p.lead}</p>
+        <p className="lead" style={{ '--i': 1 }}>
+          {p.lead}
+        </p>
         <Points items={p.points} />
         <ul className="chips" style={{ '--i': 3 }} aria-label="Built with">
           {p.tools.map((tool) => (
             <li key={tool}>{tool}</li>
           ))}
         </ul>
-        <p className="meta" style={{ '--i': 3 }}>{p.note}</p>
+        <p className="meta" style={{ '--i': 3 }}>
+          {p.note}
+        </p>
         <Actions links={p.links} />
       </section>
     );
@@ -62,8 +71,26 @@ export default function Info({ page, late, onPick, onHover }) {
   if (p.kind === 'tv') {
     return (
       <section className="txt copy proj">
-        <p className="lead" style={{ '--i': 1 }}>{p.lead}</p>
+        <p className="lead" style={{ '--i': 1 }}>
+          {p.lead}
+        </p>
         <Points items={p.points} />
+        {p.tracks && (
+          <div className="tracks" style={{ '--i': 3 }} role="group" aria-labelledby="tracks-title">
+            <p id="tracks-title">My favorite ZZZ songs</p>
+            {p.tracks.map((song) => (
+              <button
+                key={song.video}
+                type="button"
+                aria-pressed={track === song}
+                onClick={() => onTrack(track === song ? null : song)}
+                onPointerEnter={onHover}
+              >
+                {song.name}
+              </button>
+            ))}
+          </div>
+        )}
         <Actions links={p.links} />
       </section>
     );

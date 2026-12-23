@@ -5,6 +5,7 @@ import { createSound } from './audio/sound';
 import BigTitle from './components/BigTitle';
 import Info from './components/Info';
 import Nameplate, { plateClass } from './components/Nameplate';
+import TrackPlayer from './components/TrackPlayer';
 import { HOLLOWS, ROOM, neighbour, pageFromHash, pages, parentOf, profile } from './content';
 
 const INK = '#17141F';
@@ -26,6 +27,7 @@ export default function App() {
   const [diving, setDiving] = useState(false);
   const [flat, setFlat] = useState(false); // No 3D available: show a plain version instead
   const [soundOn, setSoundOn] = useState(false);
+  const [track, setTrack] = useState(null); // The ZZZ song being played, if any
   const { page, from } = view;
   const p = pages[page];
   const kind = p.kind;
@@ -56,48 +58,60 @@ export default function App() {
     sound.current?.toggle(!soundOn);
   };
 
-  // ---------- Getting around ----------
-  const arrive = useCallback((next, { quiet, landed } = {}) => {
-    const previous = pageRef.current;
-    const was = kindOf(previous);
-    const now = kindOf(next);
-    if (!landed) {
-      if (isTvKind(was) !== isTvKind(now)) play('wipe');
-      else if (now === 'city') play('surface');
-      else if (now === 'room') play('back');
-      else if (now === 'tv') play('tv');
-      else play('warp');
-    }
-    sound.current?.scene(now);
-    pageRef.current = next;
-    moveFocus.current = true;
-    setView({ page: next, from: previous });
-    if (!quiet) window.history.pushState(null, '', next ? `#${pages[next].id}` : window.location.pathname + window.location.search);
-  }, [play]);
+  // Don't play two songs at once
+  useEffect(() => {
+    sound.current?.hold(track !== null);
+  }, [track]);
 
-  const go = useCallback((next, options = {}) => {
-    if (next < 0) return;
-    if (busy.current) {
-      queued.current = next;
-      return;
-    }
-    if (next === pageRef.current) return;
-    if (world.current && !prefersStill() && kindOf(pageRef.current) === 'city' && kindOf(next) === 'hollow') {
-      busy.current = true;
-      setDiving(true);
-      sound.current?.dive();
-      world.current.dive(next, () => {
-        busy.current = false;
-        setDiving(false);
-        arrive(next, { ...options, landed: true });
-        const after = queued.current;
-        queued.current = null;
-        if (after !== null) go(after);
-      });
-      return;
-    }
-    arrive(next, options);
-  }, [arrive]);
+  // ---------- Getting around ----------
+  const arrive = useCallback(
+    (next, { quiet, landed } = {}) => {
+      const previous = pageRef.current;
+      const was = kindOf(previous);
+      const now = kindOf(next);
+      if (!landed) {
+        if (isTvKind(was) !== isTvKind(now)) play('wipe');
+        else if (now === 'city') play('surface');
+        else if (now === 'room') play('back');
+        else if (now === 'tv') play('tv');
+        else play('warp');
+      }
+      sound.current?.scene(now);
+      pageRef.current = next;
+      moveFocus.current = true;
+      setTrack(null);
+      setView({ page: next, from: previous });
+      if (!quiet) window.history.pushState(null, '', next ? `#${pages[next].id}` : window.location.pathname + window.location.search);
+    },
+    [play],
+  );
+
+  const go = useCallback(
+    (next, options = {}) => {
+      if (next < 0) return;
+      if (busy.current) {
+        queued.current = next;
+        return;
+      }
+      if (next === pageRef.current) return;
+      if (world.current && !prefersStill() && kindOf(pageRef.current) === 'city' && kindOf(next) === 'hollow') {
+        busy.current = true;
+        setDiving(true);
+        sound.current?.dive();
+        world.current.dive(next, () => {
+          busy.current = false;
+          setDiving(false);
+          arrive(next, { ...options, landed: true });
+          const after = queued.current;
+          queued.current = null;
+          if (after !== null) go(after);
+        });
+        return;
+      }
+      arrive(next, options);
+    },
+    [arrive],
+  );
 
   useEffect(() => {
     const onKey = (event) => {
@@ -184,7 +198,7 @@ export default function App() {
   };
 
   return (
-    <div className={`app ${diving ? 'diving' : ''} ${flat ? 'flat' : ''}`} data-k={kind} style={colors || undefined}>
+    <div className={`app ${diving ? 'diving' : ''} ${flat ? 'flat' : ''} ${track ? 'playing' : ''}`} data-k={kind} style={colors || undefined}>
       {slideIn && <div className="bg" key={`bg${from}`} style={{ '--b': pages[from].color }} />}
       {tv && <div className={slideIn ? 'bg in' : 'bg'} key={`bg${page}`} style={{ '--b': p.color }} />}
       {tv && <BigTitle key={page}>{p.title}</BigTitle>}
@@ -194,12 +208,19 @@ export default function App() {
       <header className="top">
         {kind === 'city' ? (
           <div className="id">
-            <h1 className="disp" tabIndex={-1}>{profile.name}</h1>
+            <h1 className="disp" tabIndex={-1}>
+              {profile.name}
+            </h1>
             <p>{profile.intro}</p>
           </div>
         ) : (
           <div className="crumb">
-            <button type="button" className="back" aria-label={kind === 'tv' ? 'Back to all TVs' : 'Back to home'} onClick={() => go(parentOf(page))}>
+            <button
+              type="button"
+              className="back"
+              aria-label={kind === 'tv' ? 'Back to all TVs' : 'Back to home'}
+              onClick={() => go(parentOf(page))}
+            >
               <svg width="30" height="24" viewBox="0 0 30 24" fill="none" stroke="currentColor" strokeWidth="4.5" aria-hidden="true">
                 <path d="M12 2 4 9l8 7M5 9h13a6 6 0 0 1 0 13h-6" />
               </svg>
@@ -208,13 +229,24 @@ export default function App() {
           </div>
         )}
         <div className="corner">
-          <button type="button" className={`pill sound ${soundOn ? 'on' : ''}`} aria-label="Sound" aria-pressed={soundOn} onClick={toggleSound}>
+          <button
+            type="button"
+            className={`pill sound ${soundOn ? 'on' : ''}`}
+            aria-label="Sound"
+            aria-pressed={soundOn}
+            onClick={toggleSound}
+          >
             {soundOn ? <FaVolumeHigh aria-hidden="true" /> : <FaVolumeXmark aria-hidden="true" />}
             <span>{soundOn ? 'Sound on' : 'Sound off'}</span>
           </button>
           <nav className="pill links" aria-label="Contact">
             {profile.links.map(([label, href]) => (
-              <a key={label} href={href} onPointerEnter={tick} {...(href.startsWith('http') && { target: '_blank', rel: 'noopener noreferrer' })}>
+              <a
+                key={label}
+                href={href}
+                onPointerEnter={tick}
+                {...(href.startsWith('http') && { target: '_blank', rel: 'noopener noreferrer' })}
+              >
                 {label}
               </a>
             ))}
@@ -229,7 +261,9 @@ export default function App() {
               key={i}
               type="button"
               className={plateClass(i)}
-              ref={(el) => { plates.current[n] = el; }}
+              ref={(el) => {
+                plates.current[n] = el;
+              }}
               onClick={() => go(i)}
               onPointerEnter={() => hoverPlate(n)}
               onPointerLeave={() => world.current?.hover(-1)}
@@ -242,7 +276,16 @@ export default function App() {
             </button>
           ))}
         </div>
-        <Info key={page} page={page} late={from !== null && !isTvKind(kindOf(from))} onPick={go} onHover={tick} />
+        <Info
+          key={page}
+          page={page}
+          late={from !== null && !isTvKind(kindOf(from))}
+          track={track}
+          onPick={go}
+          onHover={tick}
+          onTrack={setTrack}
+        />
+        {track && <TrackPlayer track={track} onClose={() => setTrack(null)} />}
       </main>
 
       <Arrow to={neighbour(page, -1)} direction="prev" onClick={() => go(neighbour(page, -1))} />

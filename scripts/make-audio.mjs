@@ -320,6 +320,66 @@ const wobble = (m, len, rate) => {
   };
 };
 
+// Talking dubstep bass: a distorted saw pushed through moving vowel filters
+const growl = (m, len, rate, v1 = 'o', v2 = 'a') => {
+  const f = hz(m),
+    F = [0, 1, 2].map(() => new SVF()),
+    low = new SVF();
+  let p = 0;
+  return (t) => {
+    p += f / SR;
+    const l = 0.5 - 0.5 * Math.cos(TAU * rate * t),
+      s = Math.tanh((saw(p, f / SR) + 0.8 * Math.sin(TAU * p * 2 + 3 * l * Math.sin(TAU * p * 3))) * 2.2);
+    const v = [0, 1, 2].reduce((sum, i) => sum + F[i].run(s, VOWEL[v1][i] * (1 - l) + VOWEL[v2][i] * l, 5).bp * [1, 0.8, 0.45][i], 0);
+    return (
+      (Math.tanh((v * 1.5 + low.run(s, 260, 0.8).lp * 0.5) * 1.8) * 0.6 + Math.sin(TAU * p) * 0.4) *
+      env(t, 0.004, len, 0.03) *
+      (0.35 + 0.65 * l)
+    );
+  };
+};
+// Slap bass: round notes, plus a bright "pop" for the octave jumps
+const slap = (m, len, pop) => {
+  const f = hz(m),
+    a = new SVF(),
+    s = pluck(m + 12, 0.35, 0.985);
+  let p = 0;
+  return (t, i) => {
+    p += f / SR;
+    const w = saw(p, f / SR) * 0.6 + Math.sin(TAU * p) * 0.8;
+    return (
+      (Math.tanh(a.run(w, 220 + (pop ? 2600 : 1300) * Math.exp(-t * (pop ? 26 : 18)), 1.5).lp * 1.6) * 0.72 +
+        s(t, i) * (pop ? 0.7 : 0.25)) *
+      env(t, 0.003, len, 0.04) *
+      Math.exp(-t * 1.6)
+    );
+  };
+};
+// Wah guitar scratch
+const wah = (m, up) => {
+  const g = pluck(m, 0.4, 0.965),
+    f = new SVF();
+  return (t, i) =>
+    f.run(g(t, i) + noise() * 0.25 * Math.exp(-t * 90), up ? 600 + 9000 * Math.min(t, 0.18) : 2200 - 7000 * Math.min(t, 0.18), 3.5).bp * 2;
+};
+const brass = (m, len) => {
+  const f = hz(m),
+    a = new SVF();
+  let p = 0,
+    q = 0.3;
+  return (t) => {
+    p += (f * 0.996) / SR;
+    q += (f * 1.004) / SR;
+    return (
+      a.run(saw(p, f / SR) + saw(q, f / SR), 500 + 3200 * Math.min(1, t * 22) * Math.exp(-t * 7), 0.9).lp * env(t, 0.012, len, 0.05) * 0.5
+    );
+  };
+};
+const riser = (len) => {
+  const f = new SVF();
+  return (t) => f.run(noise(), 300 * 26 ** (t / len), 1.6).bp * (t / len) ** 2;
+};
+
 // ---------- The tune ----------
 const CH = {
   Db: [37, [53, 56, 60, 63]],
@@ -404,15 +464,18 @@ function city() {
     if (b === 7 || b === 15) {
       ba.put(at(b, 12), STEP * 2, wobble(root + 12, STEP * 1.8, 1 / (STEP * 1)), 0.2);
       ba.put(at(b, 14), STEP * 2, wobble(root + 12, STEP * 1.7, 2 / STEP), 0.2);
+    } else if (p === 3 || (late && p === 1)) {
+      ba.put(at(b, 13), STEP * 1.5, growl(root + 12, STEP * 1.3, 1 / STEP / 1.5, 'o', 'i'), 0.3);
+      ba.put(at(b, 14.5), STEP * 1.5, growl(root + 12, STEP * 1.2, 2 / STEP, 'e', 'a'), 0.26);
     }
   });
   HOOK.forEach(([b, s, m, l]) =>
-    [4, 12].forEach((o) =>
+    [0, 4, 12].forEach((o) =>
       vo.put(
         at(b + o, s),
         l * STEP + 0.1,
         chop(m - 12, l * STEP * 0.85, l > 3 ? 'a' : 'o', l > 3 ? 'o' : 'a'),
-        0.2,
+        o ? 0.24 : 0.15,
         o === 4 ? -0.15 : 0.15,
       ),
     ),
@@ -442,10 +505,47 @@ function hollow() {
     vo = new Track(),
     kicks = [],
     h = 0.5;
+  const drop = (b) => b >= 8 && b < 12; // Four bars of half-time dubstep
   SONG.forEach(([root, notes], b) => {
     for (let half = 0; half < 2; half++) {
       const o = half * 8,
         fill = b % 4 === 3 && half;
+      if (drop(b)) {
+        [0, 3, ...(half ? [6] : [])].forEach((s) => {
+          kicks.push(at(b, o + s));
+          dr.put(at(b, o + s), 0.6, drum.kick(0.34, 240), s ? 0.6 : 0.95);
+        });
+        dr.put(at(b, o + 4), 0.45, drum.snare(0.24, 190), 0.85);
+        dr.put(at(b, o + 4), 0.4, drum.clap(), 0.4);
+        if (fill) [6, 6.5, 7, 7.5].forEach((s, i) => dr.put(at(b, o + s), 0.2, drum.snare(0.08, 210 + i * 30), 0.25 + i * 0.09));
+        for (let s = 0; s < 8; s++) dr.put(at(b, o + s), 0.12, drum.hat(s % 4 === 2 ? 18 : 60), 0.1, s % 2 ? -0.25 : 0.25);
+        // Call and answer: each half bar says something different
+        const talk = [
+          [
+            [0, 1.9, 1, 'o', 'a'],
+            [2, 0.9, 2, 'e', 'i'],
+            [5, 0.9, 1, 'a', 'o'],
+            [6, 1.8, 3, 'o', 'i'],
+          ],
+          [
+            [0, 0.9, 2, 'o', 'i'],
+            [1.5, 0.9, 2, 'o', 'i'],
+            [3, 0.8, 1, 'a', 'e'],
+            [5, 2.7, 1.5, 'e', 'a'],
+          ],
+        ][(b + half) % 2];
+        talk.forEach(([s, l, n, v1, v2], i) =>
+          ba.put(
+            at(b, o + s),
+            l * STEP + 0.05,
+            growl(root + (i === 3 && half ? 24 : 12), l * STEP, n / (l * STEP), v1, v2),
+            0.9,
+            i % 2 ? 0.12 : -0.12,
+          ),
+        );
+        ba.put(at(b, o), 1, sub(root, STEP * 3.6), 0.4);
+        continue;
+      }
       (fill ? [0, 5, 10, 13] : [0, 10]).forEach((s) => {
         kicks.push(at(b, o + s * h));
         dr.put(at(b, o + s * h), 0.4, drum.kick(0.2, 210), 0.78);
@@ -455,6 +555,12 @@ function hollow() {
       for (let s = 0; s < 16; s++)
         dr.put(at(b, o + s * h) + hum(0.003), 0.1, drum.hat(s % 4 === 2 ? 26 : 75), s % 2 ? 0.045 : 0.105, s % 2 ? -0.3 : 0.25);
     }
+    if (drop(b)) {
+      notes.forEach((n, i) => mu.put(at(b, 0), 16 * STEP + 0.7, pad(n + 12, 16 * STEP - 0.1, 1500), 0.05, (i - 1.5) * 0.5));
+      if (b % 2) vo.put(at(b, 7), 0.4, chop(notes[3] + 12, STEP * 1.6, 'e', 'a'), 0.26);
+      return;
+    }
+    if (b === 7) vo.put(at(b, 0), 16 * STEP, riser(16 * STEP), 0.42);
     [
       [0, 5.5, 0],
       [6, 3.5, 0],
@@ -469,8 +575,9 @@ function hollow() {
   });
   HOOK.forEach(([b, s, m, l]) =>
     [0, 4, 8, 12].forEach((o) => {
+      if (o === 8) return;
       if (o % 8 === 0) le.put(at(b + o, s), 1, bell(m), 0.15, 0.1);
-      else vo.put(at(b + o, s), l * STEP + 0.1, chop(m - 12, l * STEP * 0.7, 'e', 'a'), 0.15, 0);
+      else vo.put(at(b + o, s), l * STEP + 0.1, chop(m - 12, l * STEP * 0.7, 'e', 'a'), 0.22, 0);
     }),
   );
   const d = duckFrom(kicks, 0.5, 0.15),
@@ -506,6 +613,7 @@ function room() {
     [4, 12].forEach((s) => {
       dr.put(at(b, s) + 0.012, 0.3, drum.snare(0.13, 205), 0.42);
       dr.put(at(b, s) + 0.008, 0.1, drum.rim(), 0.12, 0.2);
+      dr.put(at(b, s) + 0.01, 0.35, drum.clap(), 0.16, -0.1);
     });
     if (p === 3) dr.put(at(b, 15, sw), 0.2, drum.snare(0.08, 220), 0.14);
     for (let s = 0; s < 16; s += 2) dr.put(at(b, s) + hum(0.008), 0.1, drum.hat(s === 14 ? 20 : 60), s % 4 ? 0.12 : 0.075, 0.2);
@@ -514,12 +622,13 @@ function room() {
     [
       [0, 2.6, 0],
       [3, 0.8, 12],
+      [5, 0.6, 0],
       [6, 1.6, 7],
       [8, 1.2, 0],
       [10, 1.6, 0],
       [13, 0.9, 10],
       [14, 1.6, 12],
-    ].forEach(([s, l, x]) => ba.put(at(b, s, sw), l * STEP + 0.1, sub(root + x, l * STEP), x === 12 ? 0.34 : 0.48));
+    ].forEach(([s, l, x]) => ba.put(at(b, s, sw), l * STEP + 0.1, slap(root + x, l * STEP, x >= 10), x >= 10 ? 0.4 : 0.52));
     notes.forEach((n, i) => {
       ke.put(at(b, 0) + i * 0.011, 3.1, rhodes(n, STEP * 6.5), 0.13, (i - 1.5) * 0.25);
       ke.put(at(b, p % 2 ? 9 : 7, sw) + i * 0.007, 2.6, rhodes(n + (i === 0 ? 12 : 0), STEP * (p % 2 ? 5 : 7)), 0.1, (i - 1.5) * 0.25);
@@ -532,7 +641,7 @@ function room() {
       [13, 0.22],
       [14, 0.35],
     ].forEach(([s, g]) =>
-      notes.slice(1).forEach((n, i) => gt.put(at(b, s, sw) + i * 0.005, 0.22, pluck(n + 12, 0.5, 0.955), g * 0.42, 0.55)),
+      notes.slice(1).forEach((n, i) => gt.put(at(b, s, sw) + i * 0.005, 0.24, wah(n + 12, s % 4 === 2), g * 0.55, 0.5)),
     );
   });
   HOOK.forEach(([b, s, m, l]) => [0, 8].forEach((o) => gt.put(at(b + o, s, sw) + hum(0.01), 1.3, pluck(m - 12, 0.42, 0.9975), 0.62, -0.3)));
@@ -549,6 +658,20 @@ function room() {
     [7, 7, 73],
     [7, 10, 72],
   ].forEach(([b, s, m]) => [0, 8].forEach((o) => gt.put(at(b + o, s, sw), 1.4, pluck(m - 12, 0.42, 0.9975), 0.55, -0.3)));
+  // Horn stabs and a vocal answer at the end of every four bars
+  SONG.forEach(([, notes], b) => {
+    if (b % 4 === 3)
+      [
+        [10, 1.2],
+        [13, 0.7],
+        [14, 1.5],
+      ].forEach(([s, l]) => notes.forEach((n, i) => ke.put(at(b, s, sw), 0.5, brass(n + 12, l * STEP), 0.12, (i - 1.5) * 0.3)));
+    if (b % 4 === 1)
+      [
+        [12, 'e', 'a'],
+        [14, 'a', 'o'],
+      ].forEach(([s, v1, v2]) => ke.put(at(b, s, sw), 0.4, chop(notes[2], STEP * 1.5, v1, v2), 0.26));
+  });
   for (let i = 0; i < 520; i++) {
     const g = rnd() ** 4;
     cr.put((rnd() * N) / SR, 0.004, (t) => noise() * Math.exp(-t * 1400), 0.05 + g * 0.13, noise() * 0.7);
@@ -598,14 +721,18 @@ const SFX = {
   tick: [
     0.09,
     (x) => {
-      x.put(0, 0.08, tone(2350, 70, 0.8), 0.32);
-      x.put(0, 0.02, drum.hat(300), 0.22);
+      x.put(0, 0.05, drum.rim(), 0.34);
+      x.put(0, 0.08, tone(1480, 60, 2.2), 0.3);
+      x.put(0, 0.02, drum.hat(300), 0.3);
     },
   ],
   select: [
     0.42,
     (x) => {
-      x.put(0, 0.05, drum.snare(0.03, 320), 0.5);
+      x.put(0, 0.12, drum.kick(0.08, 320), 0.75);
+      x.put(0, 0.05, drum.snare(0.03, 320), 0.6);
+      x.put(0.05, 0.12, drum.clap(), 0.3);
+      x.put(0.05, 0.2, brass(65, 0.1), 0.35);
       x.put(0, 0.3, tone(hz(77), 16, 1.6), 0.36, -0.2);
       x.put(0.055, 0.34, tone(hz(84), 12, 1.6), 0.36, 0.2);
     },
@@ -613,7 +740,8 @@ const SFX = {
   back: [
     0.34,
     (x) => {
-      x.put(0, 0.05, drum.snare(0.03, 220), 0.45);
+      x.put(0, 0.14, drum.kick(0.09, 200), 0.7);
+      x.put(0, 0.05, drum.snare(0.03, 220), 0.55);
       x.put(0, 0.2, tone(hz(77), 20, 1.4), 0.32, 0.2);
       x.put(0.055, 0.26, tone(hz(68), 15, 1.4), 0.36, -0.2);
     },
@@ -633,6 +761,8 @@ const SFX = {
       x.put(0.6, 1.2, sub(29, 0.55, 53), 0.95);
       x.put(0.6, 0.5, drum.kick(0.4, 260), 0.7);
       x.put(0.6, 0.9, crt(0.9, 7), 0.4);
+      x.put(0.6, 0.6, drum.clap(), 0.5);
+      x.put(0.66, 0.5, growl(41, 0.42, 5, 'o', 'a'), 0.5);
       [65, 72, 79, 84].forEach((m, i) => x.put(0.62 + i * 0.045, 1.3, bell(m), 0.15, (i - 1.5) * 0.45));
     },
   ],
@@ -656,6 +786,7 @@ const SFX = {
       const s = sweep(700, 4200, 0.28, 1.2);
       x.put(0, 0.45, (t) => s(t) * Math.sin(Math.min(1, t / 0.45) * Math.PI) * 1.1);
       x.put(0.05, 0.5, sub(41, 0.12, 53), 0.55);
+      x.put(0.04, 0.3, growl(53, 0.2, 7, 'e', 'i'), 0.34);
       x.put(0.02, 0.5, bell(77), 0.13);
     },
   ],
@@ -670,7 +801,8 @@ const SFX = {
         return [v * (1 - t / 0.8), v * (0.25 + t / 0.8)];
       });
       x.put(0.44, 0.3, drum.kick(0.14, 130), 0.6);
-      x.put(0.44, 0.2, drum.clap(), 0.22);
+      x.put(0.44, 0.3, drum.clap(), 0.45);
+      x.put(0.44, 0.25, brass(65, 0.12), 0.3);
     },
   ],
   tv: [

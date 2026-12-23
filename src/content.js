@@ -165,6 +165,13 @@ export const pages = [
       'Anime, manga, and manhwa',
       'Ricing Linux until it looks just right',
     ],
+    // Official uploads from the Zenless Zone Zero channel
+    tracks: [
+      { name: 'Come Alive', video: 'zR3z8GtJB5A' },
+      { name: 'Prophecy', video: 'koRIZaziHnw' },
+      { name: '1% Battery Girl', video: 'AkWvzeXDUxY' },
+      { name: 'DAMIDAMI', video: 'NCzUV95VIEI' },
+    ],
     links: [['See the game I worked on', '#game-jam']],
   },
   {

@@ -28,6 +28,7 @@ export function createSound() {
   let startedAt = 0;
   let lastTick = 0;
   let disposed = false;
+  let held = false; // Music is paused while another song plays
   const players = {};
 
   const load = async (name) => {
@@ -92,7 +93,7 @@ export function createSound() {
     limiter.threshold.value = -8;
     limiter.ratio.value = 8;
     music = ctx.createGain();
-    music.gain.value = MUSIC_VOLUME;
+    music.gain.value = held ? 0 : MUSIC_VOLUME;
     muffle = ctx.createBiquadFilter();
     muffle.type = 'lowpass';
     muffle.frequency.value = 18000;
@@ -178,6 +179,10 @@ export function createSound() {
       if (!ctx || !on) return;
       addTrack(track);
       mix();
+    },
+    hold(next) {
+      held = next;
+      if (ctx) fade(music.gain, held ? 0 : MUSIC_VOLUME, held ? 0.25 : 1.2);
     },
     // Muffle the music while falling into a hollow, then open it up on landing
     dive() {

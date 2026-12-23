@@ -29,7 +29,7 @@ beforeEach(() => {
   still = false;
   window.matchMedia = () => ({ matches: still });
   world = { setPage: jest.fn(), dive: jest.fn(), hover: jest.fn(), dispose: jest.fn() };
-  sound = { remembered: () => false, connect: jest.fn(), toggle: jest.fn(), play: jest.fn(), scene: jest.fn(), dive: jest.fn(), dispose: jest.fn() };
+  sound = { remembered: () => false, connect: jest.fn(), toggle: jest.fn(), play: jest.fn(), scene: jest.fn(), dive: jest.fn(), hold: jest.fn(), dispose: jest.fn() };
   createWorld.mockReset().mockReturnValue(world);
   createSound.mockReset().mockReturnValue(sound);
 });
@@ -109,6 +109,22 @@ test('sound stays off until the visitor asks for it', async () => {
   fireEvent.click(button);
   expect(button).toHaveAttribute('aria-pressed', 'true');
   expect(sound.toggle).toHaveBeenCalledWith(true);
+});
+
+test('plays an official song, pausing the site music until it is closed', async () => {
+  await start('#off-the-clock');
+  expect(document.querySelector('iframe')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Prophecy' }));
+  expect(screen.getByTitle('Prophecy, Zenless Zone Zero').src).toContain('/embed/koRIZaziHnw');
+  expect(sound.hold).toHaveBeenLastCalledWith(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Close player' }));
+  expect(document.querySelector('iframe')).not.toBeInTheDocument();
+  expect(sound.hold).toHaveBeenLastCalledWith(false);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Come Alive' }));
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(document.querySelector('iframe')).not.toBeInTheDocument();
+  expect(sound.hold).toHaveBeenLastCalledWith(false);
 });
 
 test('every page has a working address and arrows that lead somewhere', () => {

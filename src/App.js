@@ -14,8 +14,10 @@ import { HOLLOWS, ROOM, neighbour, pageFromHash, pages, parentOf, profile, songs
 const INK = '#17141F';
 const kindOf = (page) => pages[page].kind;
 const isTvKind = (kind) => kind === 'room' || kind === 'tv';
-// Height of the 60% Daily player on phones; matches --strip in App.css
+// Room for the 60% Daily player on phones: text ends above it (matches --strip in App.css), and
+// the city only moves up a little, since the player stands beside it
 const STRIP = 228;
+const cityStrip = () => (window.innerHeight < 700 ? 118 : 64);
 const TURNS = 5; // Turns of a TV's knob to reach the hidden channel
 const SEEN = 'glenn-seen';
 const prefersStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -98,7 +100,7 @@ export default function App() {
     setNote('YouTube is blocked here');
     setSong(false);
   }, []);
-  const strip = song ? STRIP : 0;
+  const strip = song ? (kind === 'city' ? cityStrip() : STRIP) : 0;
   const stripRef = useRef(strip);
 
   // ---------- The opening shot ----------

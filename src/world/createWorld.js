@@ -990,7 +990,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     ],
   };
   const sml = {
-    deck: [0, -9, 0],
+    deck: [0, -30, 0],
     p: [
       [-1.05, 0, 0, 0.07],
       [-1.95, 3.42, 0.1, 0.16],
@@ -1008,7 +1008,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     W = 1,
     H = 1,
     F = 1, // Full height of the picture
-    strip = 0; // On phones the music TV stands above the dock, so pages are laid out in H and the picture carries on behind it
+    strip = 0; // On phones the 60% Daily player needs room, so pages are laid out in H and the picture carries on behind it
   const corner = () => !small() && strip > 0;
   const dockH = () => (small() ? 78 : H <= 780 ? 84 : 96);
   function pose(jump) {
@@ -1057,9 +1057,9 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     } else {
       UT = m ? W / 20 : full * 0.41;
       const cx = m ? 0 : 1.75,
-        X = m ? W * 0.46 : W - UT * 6.1 - 34;
+        X = m ? (strip ? W - UT * 3.6 - 10 : W * 0.46) : W - UT * 6.1 - 34;
       vxT = W / 2 + cx * UT - X + (k === 'hollow' ? (m ? 1 : -1) * W * 0.5 : 0);
-      flT = dockH() + (m ? 6 : 8);
+      flT = dockH() + (m ? 6 - strip : 8);
     }
     if (jump) {
       fl = flT;
@@ -1400,8 +1400,9 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     setStrip(height) {
       if (height === strip) return;
       strip = height;
-      if (small()) size();
-      else pose();
+      H = F - (small() ? strip : 0);
+      cam.aspect = W / H;
+      pose();
     },
     dive: startDive,
     skipIntro: () => endFilm(true),

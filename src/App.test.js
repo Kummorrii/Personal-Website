@@ -1,131 +1,120 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
+import { neighbour, pageFromHash, pages } from './content';
+import { createWorld } from './world/createWorld';
+import { createSound } from './audio/sound';
 
-jest.mock('./PixelField', () => () => null);
+jest.mock('./world/createWorld', () => ({ createWorld: jest.fn() }));
+jest.mock('./audio/sound', () => ({ createSound: jest.fn() }));
 
-const setReducedMotion = (matches) => {
-  Object.defineProperty(window, 'matchMedia', {
-    configurable: true,
-    value: jest.fn(() => ({
-      matches,
-      addListener: jest.fn(),
-      removeListener: jest.fn(),
-    })),
-  });
+let world;
+let sound;
+let still;
+
+const start = async (hash = '') => {
+  window.history.replaceState(null, '', `/${hash}`);
+  const view = render(
+    <StrictMode>
+      <App />
+    </StrictMode>
+  );
+  await waitFor(() => expect(createWorld).toHaveBeenCalled());
+  await act(async () => {});
+  return view;
 };
+const dock = (name) => screen.getAllByRole('button', { name }).find((el) => el.closest('.dock'));
 
-const launchPortfolio = () => fireEvent.click(screen.getByRole('button', { name: 'Open Portfolio' }));
-
-test('powers on to the desktop before Portfolio opens the browser', () => {
-  setReducedMotion(false);
-  jest.useFakeTimers();
-
-  try {
-    const { container } = render(
-      <StrictMode>
-        <App />
-      </StrictMode>
-    );
-    const app = container.querySelector('.app');
-    expect(app).toHaveClass('app--intro-off');
-    expect(app).toHaveAttribute('aria-busy', 'true');
-    expect(container.querySelector('.tv-screen .xp-desktop')).toBeInTheDocument();
-    expect(container.querySelector('.browser-window')).not.toBeInTheDocument();
-
-    act(() => jest.advanceTimersByTime(500));
-    expect(app).toHaveClass('app--intro-glitching');
-    act(() => jest.advanceTimersByTime(1050));
-    expect(app).toHaveClass('app--intro-powering');
-    act(() => jest.advanceTimersByTime(1300));
-    expect(app).toHaveClass('app--intro-ready');
-    expect(app).toHaveAttribute('aria-busy', 'false');
-
-    launchPortfolio();
-    expect(container.querySelector('.tv-screen .browser-window')).toBeInTheDocument();
-    expect(container.querySelector('.tv-screen .xp-desktop')).not.toBeInTheDocument();
-  } finally {
-    jest.useRealTimers();
-  }
+beforeEach(() => {
+  still = false;
+  window.matchMedia = () => ({ matches: still });
+  world = { setPage: jest.fn(), dive: jest.fn(), hover: jest.fn(), dispose: jest.fn() };
+  sound = { remembered: () => false, connect: jest.fn(), toggle: jest.fn(), play: jest.fn(), scene: jest.fn(), dive: jest.fn(), dispose: jest.fn() };
+  createWorld.mockReset().mockReturnValue(world);
+  createSound.mockReset().mockReturnValue(sound);
 });
 
-test('navigates among the four article pages with browser history', () => {
-  setReducedMotion(true);
-  render(<App />);
-  launchPortfolio();
-
-  expect(screen.getByRole('heading', { name: 'Glenn Michael Orlanes', level: 1 })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('tab', { name: /projects & stack/i }));
-  expect(screen.getByRole('tabpanel')).toHaveTextContent('Project Cosima');
-  expect(screen.getByRole('tabpanel')).toHaveTextContent('Technology stack');
-
-  fireEvent.click(screen.getByRole('tab', { name: 'Competitions' }));
-  expect(screen.getByRole('tabpanel')).toHaveTextContent('Malfunction 2026 Hackathon');
-  expect(screen.getByRole('tabpanel')).toHaveTextContent('The Lorax');
-  expect(screen.getByRole('tabpanel')).toHaveTextContent('Project Leader / Lead Developer');
-  expect(screen.getAllByAltText('The ASA team at Malfunction 2026 after receiving third place')).toHaveLength(2);
-
-  fireEvent.click(screen.getByRole('tab', { name: 'Socials' }));
-  expect(screen.getByRole('tabpanel')).toHaveTextContent('Social profiles');
-  expect(screen.getByRole('link', { name: 'Visit GitHub' })).toHaveAttribute('href', 'https://github.com/Kummorrii');
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-
-  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-  expect(screen.getByRole('tab', { name: 'Competitions' })).toHaveAttribute('aria-selected', 'true');
-  fireEvent.click(screen.getByRole('button', { name: 'Forward' }));
-  expect(screen.getByRole('tab', { name: 'Socials' })).toHaveAttribute('aria-selected', 'true');
+test('shows who Glenn is, every project and how to reach him straight away', async () => {
+  await start();
+  expect(screen.getByRole('heading', { name: 'Glenn Orlanes' })).toBeInTheDocument();
+  expect(screen.getByText(/IT student in Cebu/)).toBeInTheDocument();
+  ['Cosima 3D star map', 'ASA Trip planner', 'F1 Predictor Race odds', 'Game Jam Story game'].forEach((name) => {
+    expect(screen.getByRole('button', { name })).toBeInTheDocument();
+  });
+  expect(screen.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/Kummorrii');
+  expect(screen.getByRole('link', { name: 'Email' })).toHaveAttribute('href', 'mailto:glennmichaelorlanes@gmail.com');
 });
 
-test('switches tabs with the keyboard', () => {
-  setReducedMotion(true);
-  render(<App />);
-  launchPortfolio();
+test('flies into a hollow before showing the project', async () => {
+  await start();
+  fireEvent.click(screen.getByRole('button', { name: 'Cosima 3D star map' }));
+  expect(world.dive).toHaveBeenCalledWith(1, expect.any(Function));
+  expect(sound.dive).toHaveBeenCalled();
+  expect(window.location.hash).toBe('');
 
-  const profileTab = screen.getByRole('tab', { name: 'Profile' });
-  profileTab.focus();
-  fireEvent.keyDown(profileTab, { key: 'ArrowRight' });
-
-  expect(screen.getByRole('tab', { name: /projects & stack/i })).toHaveAttribute('aria-selected', 'true');
-  expect(screen.getByRole('tabpanel')).toHaveTextContent('F1 Race Predictor');
+  act(() => world.dive.mock.calls[0][1]());
+  expect(window.location.hash).toBe('#cosima');
+  expect(screen.getByRole('heading', { name: 'Cosima' })).toHaveFocus();
+  expect(screen.getByRole('link', { name: 'Open live site' })).toHaveAttribute('href', 'https://project-cosima.vercel.app');
 });
 
-test('shows and clears the RGB signal transition when changing pages', () => {
-  setReducedMotion(false);
-  jest.useFakeTimers();
-  const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0.02);
-
-  try {
-    render(<App />);
-    act(() => jest.advanceTimersByTime(2850));
-    launchPortfolio();
-    fireEvent.click(screen.getByRole('tab', { name: 'Socials' }));
-
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('Social profiles');
-    expect(document.querySelector('.rgb-transition')).toHaveAttribute('aria-hidden', 'true');
-
-    act(() => jest.advanceTimersByTime(760));
-    expect(document.querySelector('.rgb-transition')).not.toBeInTheDocument();
-  } finally {
-    randomSpy.mockRestore();
-    jest.useRealTimers();
-  }
+test('remembers a click made during the flight', async () => {
+  await start();
+  fireEvent.click(dock('Cosima'));
+  fireEvent.click(dock('About me'));
+  act(() => world.dive.mock.calls[0][1]());
+  expect(window.location.hash).toBe('#about');
 });
 
-test('sometimes changes pages without showing the RGB transition', () => {
-  setReducedMotion(false);
-  jest.useFakeTimers();
-  const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0.05);
+test('skips the flight when the visitor prefers reduced motion', async () => {
+  still = true;
+  await start();
+  fireEvent.click(dock('ASA'));
+  expect(world.dive).not.toHaveBeenCalled();
+  expect(screen.getByRole('heading', { name: 'ASA' })).toBeInTheDocument();
+});
 
-  try {
-    render(<App />);
-    act(() => jest.advanceTimersByTime(2850));
-    launchPortfolio();
-    fireEvent.click(screen.getByRole('tab', { name: 'Socials' }));
+test('opens links to a single page, and Esc and the arrow keys move around', async () => {
+  await start('#hackathon');
+  expect(screen.getByRole('heading', { name: '3rd place' })).toBeInTheDocument();
+  fireEvent.keyDown(window, { key: 'ArrowRight' });
+  expect(window.location.hash).toBe('#toolkit');
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(window.location.hash).toBe('#about');
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(window.location.hash).toBe('');
+});
 
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('Social profiles');
-    expect(document.querySelector('.rgb-transition')).not.toBeInTheDocument();
-  } finally {
-    randomSpy.mockRestore();
-    jest.useRealTimers();
-  }
+test('links between pages stay inside the site', async () => {
+  await start('#hackathon');
+  fireEvent.click(screen.getByRole('link', { name: 'See ASA' }));
+  expect(screen.getByRole('heading', { name: 'ASA' })).toBeInTheDocument();
+});
+
+test('still shows everything when 3D is not available', async () => {
+  createWorld.mockImplementation(() => {
+    throw new Error('No WebGL');
+  });
+  const { container } = await start();
+  await waitFor(() => expect(container.querySelector('.app')).toHaveClass('flat'));
+  fireEvent.click(screen.getByRole('button', { name: /F1 Predictor Race odds/ }));
+  expect(screen.getByRole('heading', { name: 'F1 Predictor' })).toBeInTheDocument();
+});
+
+test('sound stays off until the visitor asks for it', async () => {
+  await start();
+  const button = screen.getByRole('button', { name: 'Sound' });
+  expect(button).toHaveAttribute('aria-pressed', 'false');
+  expect(sound.toggle).not.toHaveBeenCalled();
+  fireEvent.click(button);
+  expect(button).toHaveAttribute('aria-pressed', 'true');
+  expect(sound.toggle).toHaveBeenCalledWith(true);
+});
+
+test('every page has a working address and arrows that lead somewhere', () => {
+  pages.forEach((p, i) => {
+    expect(pageFromHash(`#${p.id}`)).toBe(i);
+    [-1, 1].forEach((d) => expect(neighbour(i, d)).toBeLessThan(pages.length));
+  });
+  expect(pageFromHash('#nope')).toBe(0);
 });

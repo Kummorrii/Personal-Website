@@ -12,8 +12,8 @@ const INK = '#17141F';
 const kindOf = (page) => pages[page].kind;
 const isTvKind = (kind) => kind === 'room' || kind === 'tv';
 // Height of the music player on phones; matches --strip in App.css
-const STRIP = 212;
-const BACKUP_STRIP = 60;
+const STRIP = 236;
+const BACKUP_STRIP = 146;
 const prefersStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const Arrow = ({ to, direction, onClick }) =>

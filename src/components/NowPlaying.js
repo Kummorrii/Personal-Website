@@ -1,22 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 
 // Background music, streamed by the official YouTube player. YouTube asks for its video to stay
-// visible (at least 200 x 200) while it plays, so it doubles as the record sleeve.
+// visible (at least 200 x 200) while it plays, so it is the screen of a little TV with a
+// record player built in.
 // If YouTube can't be reached, the site's own soundtrack plays instead.
 const YOUTUBE = 'https://www.youtube-nocookie.com';
 const VOLUME = 45;
-const GIVE_UP_AFTER = 9000;
+const GIVE_UP_AFTER = 7000;
+const REPLY_AFTER_LOAD = 1500; // The player answers right after loading, unless it was blocked
 const PLAYING = 1;
 const BUFFERING = 3;
 
 const send = (frame, message) => frame?.contentWindow?.postMessage(JSON.stringify({ id: 'deck', channel: 'widget', ...message }), YOUTUBE);
 const command = (frame, func, ...args) => send(frame, { event: 'command', func, args });
 
+let unreachable = false; // Don't make the visitor wait twice
+
 export default function NowPlaying({ songs, quiet, onBackup }) {
   const frame = useRef(null);
   const [state, setState] = useState(null); // What YouTube says it is doing
   const [current, setCurrent] = useState(songs[0].video);
-  const [backup, setBackup] = useState(false);
+  const [backup, setBackup] = useState(unreachable);
+  const loaded = useRef(null);
   const spinning = backup || state === PLAYING;
   const song = songs.find((s) => s.video === current) || songs[0];
 
@@ -26,7 +31,10 @@ export default function NowPlaying({ songs, quiet, onBackup }) {
     let heard = false;
     let last = null;
     let resume = false;
-    const giveUp = () => setBackup(true);
+    const giveUp = () => {
+      unreachable = true;
+      setBackup(true);
+    };
     const onMessage = (event) => {
       if (event.origin !== YOUTUBE || event.source !== frame.current?.contentWindow) return;
       let data;
@@ -60,7 +68,12 @@ export default function NowPlaying({ songs, quiet, onBackup }) {
       if (event.blockedURI.startsWith(YOUTUBE)) giveUp();
     };
     const hello = setInterval(() => send(frame.current, { event: 'listening' }), 300);
-    const timer = setTimeout(giveUp, GIVE_UP_AFTER);
+    let timer = setTimeout(giveUp, GIVE_UP_AFTER);
+    loaded.current = () => {
+      if (heard) return;
+      clearTimeout(timer);
+      timer = setTimeout(giveUp, REPLY_AFTER_LOAD);
+    };
     window.addEventListener('message', onMessage);
     document.addEventListener('visibilitychange', onVisibility);
     document.addEventListener('securitypolicyviolation', onBlocked);
@@ -96,16 +109,21 @@ export default function NowPlaying({ songs, quiet, onBackup }) {
 
   return (
     <section className={`deck ${spinning ? 'spinning' : ''} ${backup ? 'backup' : ''}`} aria-label="Music">
-      <div className="disc" aria-hidden="true" />
-      {!backup && (
-        <iframe
-          ref={frame}
-          title="60% Daily on YouTube"
-          src={`${YOUTUBE}/embed/${first.video}?${query}`}
-          allow="autoplay; encrypted-media; picture-in-picture"
-          referrerPolicy="strict-origin-when-cross-origin"
-        />
-      )}
+      <div className="screen">
+        {backup ? (
+          <div className="disc" aria-hidden="true" />
+        ) : (
+          <iframe
+            ref={frame}
+            title="60% Daily on YouTube"
+            src={`${YOUTUBE}/embed/${first.video}?${query}`}
+            allow="autoplay; encrypted-media; picture-in-picture"
+            referrerPolicy="strict-origin-when-cross-origin"
+            onLoad={() => loaded.current?.()}
+          />
+        )}
+      </div>
+      {!backup && <div className="disc" aria-hidden="true" />}
       <div className="credit">
         <span role="status">
           {spinning ? 'Playing now' : state === null || state === BUFFERING ? 'Loading music' : 'Tap the video to play'}

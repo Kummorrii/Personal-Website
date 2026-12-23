@@ -648,7 +648,7 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
       lz = L.look[2],
       ti = L.tilt;
     hc.aspect = W / H;
-    hc.updateProjectionMatrix();
+    hc.setViewOffset(W, H, 0, 0, W, F);
     const tl = ti - par.y * 0.07;
     hc.position.set(lx + par.x * 2.2, ly + Math.sin(tl) * D, lz + Math.cos(tl) * D);
     hc.lookAt(lx, ly, lz);
@@ -665,7 +665,7 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
       hc.lookAt(l);
     }
     hc.updateMatrixWorld();
-    hr.setFromCamera(mt.set((mxy[0] / W) * 2 - 1, 1 - (mxy[1] / H) * 2), hc);
+    hr.setFromCamera(mt.set((mxy[0] / W) * 2 - 1, 1 - (mxy[1] / F) * 2), hc);
     const on = hr.ray.intersectPlane(gp, gv) && moved && !still;
     hu.m.value.z += ((on ? 0.95 : 0) - hu.m.value.z) * e(5);
     if (on) {
@@ -694,12 +694,12 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
       }
       hd.set(a[0], cy, a[1]).project(hc);
       p.x = (hd.x * 0.5 + 0.5) * W;
-      p.y = (0.5 - hd.y * 0.5) * H;
+      p.y = (0.5 - hd.y * 0.5) * F;
       qa.set(r * p.s, 0, 0)
         .applyQuaternion(hc.quaternion)
         .add(p.o.position)
         .project(hc);
-      p.r = Math.hypot((qa.x * 0.5 + 0.5) * W - p.x, (0.5 - qa.y * 0.5) * H - p.y);
+      p.r = Math.hypot((qa.x * 0.5 + 0.5) * W - p.x, (0.5 - qa.y * 0.5) * F - p.y);
       const b = plates[i];
       if (!b) return;
       const bw = Math.min(small() ? 0.4 * W : 1e9, Math.max(small() ? 108 : 150, p.r * 1.42));
@@ -807,7 +807,9 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     ic.updateProjectionMatrix();
     ic.position.set(par.x * 1.1, -par.y * 0.7, 8);
     ic.lookAt(0, 0, -10);
+    R.setViewport(0, F - H, W, H);
     R.render(IS, ic);
+    R.setViewport(0, 0, W, F);
   }
   // The slanted wipe cuts a hole in the picture so the TV room shows through
   const PS = new T.Scene(),
@@ -857,7 +859,8 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     UT = 100,
     W = 1,
     H = 1,
-    strip = 0; // On phones the music player takes a strip above the dock
+    F = 1, // Full height of the picture
+    strip = 0; // On phones the music TV stands above the dock, so pages are laid out in H and the picture carries on behind it
   const dockH = () => (small() ? 78 : H <= 780 ? 84 : 96);
   function pose(jump) {
     const m = small(),
@@ -894,7 +897,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     if (k === 'room' || k === 'tv') {
       UT = full;
       vxT = 0;
-      flT = m ? (k === 'tv' ? H - (strip > 100 ? 334 : 392) : H - roomTextTop() + 14) : dockH() + 26;
+      flT = m ? (k === 'tv' ? H - (strip > 200 ? 334 : 392) : H - roomTextTop() + 14) : dockH() + 26;
     } else {
       UT = m ? W / 20 : full * 0.41;
       const cx = m ? 0 : 1.75,
@@ -910,9 +913,9 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
   }
   function size() {
     W = window.innerWidth;
-    H = window.innerHeight - (small() ? strip : 0);
-    R.domElement.style.height = `${H}px`;
-    R.setSize(W, H, false);
+    F = window.innerHeight;
+    H = F - (small() ? strip : 0);
+    R.setSize(W, F, false);
     cam.aspect = W / H;
     pose(true);
   }
@@ -923,7 +926,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     par = new T.Vector2();
   let mxy = [window.innerWidth / 2, window.innerHeight / 2];
   const pick = (e) => {
-    mp.set((e.clientX / W) * 2 - 1, 1 - (e.clientY / H) * 2);
+    mp.set((e.clientX / W) * 2 - 1, 1 - (e.clientY / F) * 2);
     ray.setFromCamera(mp, cam);
     return (
       ray.intersectObjects(
@@ -1098,7 +1101,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
       cy = 3.6;
     cam.position.set(par.x * 1.5, cy - par.y * 0.7, dist);
     cam.lookAt(0, cy - par.y * 0.25, 0);
-    cam.setViewOffset(W, H, vx, H / 2 + cy * U - (H - fl), W, H);
+    cam.setViewOffset(W, H, vx, H / 2 + cy * U - (H - fl), W, F);
     R.render(S, cam);
   }
   R.autoClear = false;
@@ -1171,7 +1174,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
         ratio = Math.max(0.8, ratio * 0.8);
         slow = 0;
         R.setPixelRatio(ratio);
-        R.setSize(W, H, false);
+        R.setSize(W, F, false);
       }
     }
     try {

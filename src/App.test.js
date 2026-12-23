@@ -140,7 +140,7 @@ test('streams 60% Daily with credit once sound is on, and stops when it is off',
   youtube({ playerState: 1, videoData: { video_id: 'fg9RT-sCwJA' } });
   expect(screen.getByText('Playing now')).toBeInTheDocument();
   expect(screen.getByText('60% Daily')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Sān-Z, Zenless Zone Zero' }).href).toContain('fg9RT-sCwJA');
+  expect(screen.getByRole('link', { name: 'Sān-Z, ZZZ OST' }).href).toContain('fg9RT-sCwJA');
   expect(sound.backup).not.toHaveBeenCalledWith(true);
 
   fireEvent.click(screen.getByRole('button', { name: 'Sound' }));

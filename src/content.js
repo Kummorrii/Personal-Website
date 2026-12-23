@@ -217,6 +217,6 @@ export function neighbour(page, direction) {
 
 // Background music: official uploads on the artist's own YouTube channel ("Sān-Z - Topic")
 export const songs = [
-  { name: '60% Daily: Freedom', artist: 'Sān-Z, Zenless Zone Zero', video: 'b65t8gwbZcQ' },
-  { name: '60% Daily', artist: 'Sān-Z, Zenless Zone Zero', video: 'fg9RT-sCwJA' },
+  { name: '60% Daily: Freedom', artist: 'Sān-Z, ZZZ OST', video: 'b65t8gwbZcQ' },
+  { name: '60% Daily', artist: 'Sān-Z, ZZZ OST', video: 'fg9RT-sCwJA' },
 ];

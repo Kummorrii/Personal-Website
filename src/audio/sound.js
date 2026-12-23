@@ -29,7 +29,6 @@ export function createSound() {
   let startedAt = 0;
   let lastTick = 0;
   let disposed = false;
-  let held = false; // Paused while 60% Daily plays
   let onWake;
   const players = {};
 
@@ -76,9 +75,8 @@ export function createSound() {
   }
 
   const addMusic = async () => {
-    if (held) return;
     await addTrack(track);
-    ['city', 'hollow', 'room'].forEach((name) => on && !disposed && !held && addTrack(name));
+    ['city', 'hollow', 'room'].forEach((name) => on && !disposed && addTrack(name));
   };
 
   async function addEffects() {
@@ -101,7 +99,7 @@ export function createSound() {
     limiter.threshold.value = -8;
     limiter.ratio.value = 8;
     music = ctx.createGain();
-    music.gain.value = held ? 0 : MUSIC_VOLUME;
+    music.gain.value = MUSIC_VOLUME;
     muffle = ctx.createBiquadFilter();
     muffle.type = 'lowpass';
     muffle.frequency.value = 18000;
@@ -187,19 +185,13 @@ export function createSound() {
     play,
     scene(kind) {
       track = TRACKS[kind];
-      if (!ctx || !on || held) return;
+      if (!ctx || !on) return;
       addTrack(track);
       mix();
     },
-    hold(next) {
-      held = next;
-      if (!ctx) return;
-      fade(music.gain, held ? 0 : MUSIC_VOLUME, held ? 0.25 : 1.2);
-      if (on) addMusic();
-    },
     // How many beats into the music we are, or null when it isn't playing
     beat() {
-      if (!ctx || !on || held || !startedAt || ctx.state !== 'running') return null;
+      if (!ctx || !on || !startedAt || ctx.state !== 'running') return null;
       return Math.max(0, ((ctx.currentTime - startedAt - (ctx.outputLatency || 0)) * BEATS) / manifest.loop);
     },
     // Muffle the music while falling into a hollow, then open it up on landing

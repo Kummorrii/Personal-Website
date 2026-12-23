@@ -31,7 +31,6 @@ beforeEach(() => {
   window.matchMedia = () => ({ matches: still });
   world = {
     setPage: jest.fn(),
-    setStrip: jest.fn(),
     dive: jest.fn(),
     hover: jest.fn(),
     skipIntro: jest.fn(),
@@ -151,36 +150,6 @@ test('the record starts and stops the music, and its card hides itself', async (
   jest.useRealTimers();
 });
 
-test('60% Daily opens in its own credited player and pauses the site music', async () => {
-  await start();
-  const youtube = (data) =>
-    act(() => {
-      window.dispatchEvent(
-        new MessageEvent('message', {
-          origin: 'https://www.youtube-nocookie.com',
-          source: document.querySelector('iframe').contentWindow,
-          data: JSON.stringify(data),
-        }),
-      );
-    });
-  fireEvent.click(record());
-  expect(document.querySelector('iframe')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByText('Play 60% Daily'));
-  expect(document.querySelector('iframe').src).toContain('/embed/b65t8gwbZcQ');
-  expect(sound.hold).toHaveBeenLastCalledWith(true);
-  youtube({ event: 'infoDelivery', info: { playerState: 1, videoData: { video_id: 'fg9RT-sCwJA' } } });
-  expect(screen.getByRole('link', { name: 'Sān-Z, ZZZ OST' }).href).toContain('fg9RT-sCwJA');
-  fireEvent.click(screen.getByRole('button', { name: 'Menu: back to site music' }));
-  expect(document.querySelector('iframe')).not.toBeInTheDocument();
-  expect(sound.hold).toHaveBeenLastCalledWith(false);
-
-  fireEvent.click(screen.getByText('Play 60% Daily'));
-  youtube({ event: 'onError', info: 150 });
-  expect(document.querySelector('iframe')).not.toBeInTheDocument();
-  expect(screen.getByText('YouTube is blocked here')).toBeInTheDocument();
-  expect(sound.hold).toHaveBeenLastCalledWith(false);
-});
-
 test('every page has a working address and arrows that lead somewhere', () => {
   pages.forEach((p, i) => {
     expect(pageFromHash(`#${p.id}`)).toBe(i);
@@ -266,4 +235,20 @@ test('Who I am lists the facts, and each skill opens the project it was used in'
 
 test('the guide has something to say on every page', () => {
   pages.forEach(({ id }) => expect(guide.lines[id].length).toBeGreaterThan(1));
+});
+
+test('Gamay walks about, and stops to talk', async () => {
+  jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask'] });
+  window.history.replaceState(null, '', '/');
+  render(<App />);
+  const x = () => document.querySelector('.guide').style.getPropertyValue('--x');
+  act(() => jest.advanceTimersByTime(8500));
+  const before = x();
+  act(() => jest.advanceTimersByTime(30000));
+  expect(x()).not.toBe(before);
+  fireEvent.click(screen.getByRole('button', { name: 'Talk to Gamay' }));
+  const stopped = x();
+  act(() => jest.advanceTimersByTime(5000));
+  expect(x()).toBe(stopped);
+  jest.useRealTimers();
 });

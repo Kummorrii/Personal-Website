@@ -14,7 +14,6 @@ const roomTextTop = () => document.querySelector('.copy.home')?.offsetTop ?? win
 // and the TV room. React decides which page is open; this draws it and reports what was
 // hovered or clicked.
 //   setPage(page)    move to a page
-//   setStrip(px)     make room for the 60% Daily player: a strip above the dock on phones, a corner elsewhere
 //   react(mood)      make the robot guide 'talk', 'happy' or 'dizzy'. It stands where robot, its button, is
 //   skipIntro()      cut the opening shot short
 //   dive(page, done) fly the camera into a hollow, then call done()
@@ -539,10 +538,10 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
       tilt: 0.62,
       look: [0, 1.2, -1.2],
       p: [
-        [-1.35, -5.6, 2.15],
-        [2.0, -3.0, 1.55],
-        [-1.95, 1.0, 1.55],
-        [1.75, 4.7, 1.65],
+        [-1.35, -5.7, 2.15],
+        [2.0, -3.5, 1.55],
+        [-1.95, 0.1, 1.5],
+        [1.75, 2.9, 1.6],
       ],
     },
   };
@@ -698,8 +697,7 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
     // Nearest hollows first, so overlapping ones pick the front one
     return [3, 2, 0, 1].find((i) => Math.hypot(x - portals[i].x, y - portals[i].y) < portals[i].r) ?? -1;
   }
-  let aside = 0, // How far the city has moved over for the player
-    wide = [1, 1],
+  let wide = [1, 1],
     settle = 0, // Extra distance, used up as the camera glides to a stop after the intro
     settling = true;
   function hubStep(dt) {
@@ -714,9 +712,8 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
       lz = L.look[2],
       ti = L.tilt;
     hc.aspect = W / H;
-    aside += ((corner() ? Math.min(88, W * 0.06) : 0) - aside) * e(6);
     // wide draws more of the city around the usual view, for the TV screen in the intro
-    hc.setViewOffset(W, H, -aside - ((wide[0] - 1) / 2) * W, -((wide[1] - 1) / 2) * F, wide[0] * W, wide[1] * F);
+    hc.setViewOffset(W, H, -((wide[0] - 1) / 2) * W, -((wide[1] - 1) / 2) * H, wide[0] * W, wide[1] * H);
     settle *= settling ? Math.exp(-dt * 3) : 1;
     D *= 1 + settle;
     const tl = ti - par.y * 0.07;
@@ -735,7 +732,7 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
       hc.lookAt(l);
     }
     hc.updateMatrixWorld();
-    hr.setFromCamera(mt.set((mxy[0] / W) * 2 - 1, 1 - (mxy[1] / F) * 2), hc);
+    hr.setFromCamera(mt.set((mxy[0] / W) * 2 - 1, 1 - (mxy[1] / H) * 2), hc);
     const on = hr.ray.intersectPlane(gp, gv) && moved && !still;
     hu.m.value.z += ((on ? 0.95 : 0) - hu.m.value.z) * e(5);
     if (on) {
@@ -764,12 +761,12 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
       }
       hd.set(a[0], cy, a[1]).project(hc);
       p.x = (hd.x * 0.5 + 0.5) * W;
-      p.y = (0.5 - hd.y * 0.5) * F;
+      p.y = (0.5 - hd.y * 0.5) * H;
       qa.set(r * p.s, 0, 0)
         .applyQuaternion(hc.quaternion)
         .add(p.o.position)
         .project(hc);
-      p.r = Math.hypot((qa.x * 0.5 + 0.5) * W - p.x, (0.5 - qa.y * 0.5) * F - p.y);
+      p.r = Math.hypot((qa.x * 0.5 + 0.5) * W - p.x, (0.5 - qa.y * 0.5) * H - p.y);
       const b = plates[i];
       if (!b) return;
       const bw = Math.min(small() ? 0.4 * W : 1e9, Math.max(small() ? 108 : 150, p.r * 1.42));
@@ -878,9 +875,9 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     ic.updateProjectionMatrix();
     ic.position.set(par.x * 1.1, -par.y * 0.7, 8);
     ic.lookAt(0, 0, -10);
-    R.setViewport(0, F - H, W, H);
+    R.setViewport(0, 0, W, H);
     R.render(IS, ic);
-    R.setViewport(0, 0, W, F);
+    R.setViewport(0, 0, W, H);
   }
   // The slanted wipe cuts a hole in the picture so the TV room shows through
   const PS = new T.Scene(),
@@ -931,7 +928,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     if (gu.g.value <= 0) return;
     gu.g.value = Math.max(0, gu.g.value - dt / 0.38);
     grab();
-    gu.ar.value = W / F;
+    gu.ar.value = W / H;
     R.render(GS, hc);
   }
   // Copies what has been drawn so far into a texture
@@ -1008,10 +1005,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     U = 100,
     UT = 100,
     W = 1,
-    H = 1,
-    F = 1, // Full height of the picture
-    strip = 0; // On phones the 60% Daily player needs room, so pages are laid out in H and the picture carries on behind it
-  const corner = () => !small() && strip > 0;
+    H = 1;
   const dockH = () => (small() ? 78 : H <= 780 ? 84 : 96);
   function pose(jump) {
     const m = small(),
@@ -1035,13 +1029,6 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
         o.ts = z;
         o.q.set(m ? 0 : -2.95, 0, m ? 0 : 0.6);
         o.tr = m ? -0.1 : 0.17;
-        if (corner()) {
-          // Smaller, and to the right of the player
-          const left = 262,
-            fit = Math.min(0.86, (W * 0.52 - left) / (z * o.w * full));
-          o.ts = z * fit;
-          o.q.x = (left + (z * fit * o.w * full) / 2 - W / 2) / full;
-        }
       } else {
         o.q.set((i < sel ? -1 : 1) * (m ? 13 : 19), a[1] * 0.6, -1);
         o.tr = i < sel ? 1.2 : -1.2;
@@ -1060,13 +1047,13 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     if (k === 'room' || k === 'tv') {
       UT = full;
       vxT = 0;
-      flT = m ? (k === 'tv' ? H - (strip > 200 ? 334 : 392) : H - roomTextTop() + 14) : dockH() + 26;
+      flT = m ? (k === 'tv' ? H - 366 : H - roomTextTop() + 14) : dockH() + 26;
     } else {
       UT = m ? W / 20 : full * 0.41;
       const cx = m ? 0 : 1.75,
-        X = m ? (strip ? W - UT * 3.6 - 10 : W * 0.46) : W - UT * 6.1 - 34;
+        X = m ? W * 0.25 : W - UT * 6.1 - 34;
       vxT = W / 2 + cx * UT - X + (k === 'hollow' ? (m ? 1 : -1) * W * 0.5 : 0);
-      flT = dockH() + (m ? 6 - strip : 8);
+      flT = dockH() + (m ? 6 : 8);
     }
     if (jump) {
       fl = flT;
@@ -1076,9 +1063,8 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
   }
   function size() {
     W = window.innerWidth;
-    F = window.innerHeight;
-    H = F - (small() ? strip : 0);
-    R.setSize(W, F, false);
+    H = window.innerHeight;
+    R.setSize(W, H, false);
     cam.aspect = W / H;
     pose(true);
   }
@@ -1089,7 +1075,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     par = new T.Vector2();
   let mxy = [window.innerWidth / 2, window.innerHeight / 2];
   const pick = (e) => {
-    mp.set((e.clientX / W) * 2 - 1, 1 - (e.clientY / F) * 2);
+    mp.set((e.clientX / W) * 2 - 1, 1 - (e.clientY / H) * 2);
     ray.setFromCamera(mp, cam);
     return (
       ray.intersectObjects(
@@ -1187,7 +1173,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     par.y += ((still ? 0 : mxy[1] / H - 0.5) - par.y) * e(4);
     if (film) {
       par.set(0, 0);
-      const done = film.step(dt, W, F);
+      const done = film.step(dt, W, H);
       if (done) endFilm();
       return;
     }
@@ -1291,7 +1277,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
       cy = 3.6;
     cam.position.set(par.x * 1.5, cy - par.y * 0.7, dist);
     cam.lookAt(0, cy - par.y * 0.25, 0);
-    cam.setViewOffset(W, H, vx, H / 2 + cy * U - (H - fl), W, F);
+    cam.setViewOffset(W, H, vx, H / 2 + cy * U - (H - fl), W, H);
     R.render(S, cam);
     guideStep(dt);
     glitchStep(dt);
@@ -1299,7 +1285,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
   const guide = robot && createGuide({ R, spot: robot, environment: S.environment, still });
   function guideStep(dt) {
     const { x, y } = hu.bt.value;
-    guide?.step(dt, { W, F, pointer: mxy, kick: film ? 0 : Math.max(x, y), hidden: !!trans });
+    guide?.step(dt, { W, H, pointer: mxy, kick: film ? 0 : Math.max(x, y), hidden: !!trans });
   }
   R.autoClear = false;
   host.append(canvas);
@@ -1399,7 +1385,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
         ratio = Math.max(0.8, ratio * 0.8);
         slow = 0;
         R.setPixelRatio(ratio);
-        R.setSize(W, F, false);
+        R.setSize(W, H, false);
       }
     }
     try {
@@ -1414,13 +1400,6 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
   frame = requestAnimationFrame(loop);
   const world = {
     setPage,
-    setStrip(height) {
-      if (height === strip) return;
-      strip = height;
-      H = F - (small() ? strip : 0);
-      cam.aspect = W / H;
-      pose();
-    },
     dive: startDive,
     react: (mood) => guide?.react(mood),
     skipIntro: () => endFilm(true),

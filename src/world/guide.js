@@ -186,8 +186,11 @@ export function createGuide({ R, spot, environment, still }) {
   let spin = 0;
   let turn = 0;
   let nod = 0;
-  let lastX = null;
-  let speed = 0;
+  let last = null; // Where its feet were
+  let speed = 0; // Across and down the screen, in pixels a second
+  let climb = 0;
+  let stride = 0;
+  let walk = 0; // 1 while walking, eased
   let mood = '';
   let moodFor = 0;
   let blink = 2;
@@ -208,27 +211,33 @@ export function createGuide({ R, spot, environment, still }) {
       if (still) return;
       y = 4.2;
       fall = 0;
-      lastX = null;
+      last = null;
     },
-    step(dt, { W, F, pointer, kick, hidden }) {
+    step(dt, { W, H, pointer, kick, hidden }) {
       const r = spot.getBoundingClientRect();
       if (hidden || !r.width || !r.height) {
-        lastX = null;
+        last = null;
         return;
       }
       time += dt;
       const e = (rate) => 1 - Math.exp(-dt * rate);
       const cx = r.left + r.width / 2;
-      speed += ((lastX === null ? 0 : (cx - lastX) / Math.max(dt, 0.001)) - speed) * e(10);
-      lastX = cx;
-      const walking = Math.abs(speed) > 12 && !still;
+      const [mx, my] = last ? [cx - last[0], r.bottom - last[1]] : [0, 0];
+      const carried = Math.hypot(mx, my) > 40; // Put somewhere else, not walking there
+      speed += ((carried ? 0 : mx / Math.max(dt, 0.001)) - speed) * e(10);
+      climb += ((carried ? 0 : my / Math.max(dt, 0.001)) - climb) * e(10);
+      last = [cx, r.bottom];
+      const pace = Math.hypot(speed, climb);
+      const walking = pace > 10 && !still;
+      walk += ((walking ? 1 : 0) - walk) * e(9);
+      stride += (Math.min(pace, 160) / (r.height / TALL)) * dt * 5.2;
 
       fall -= GRAVITY * dt;
       y += fall * dt;
       if (y <= 0) {
         if (fall < -3) squash = Math.min(0.32, -fall * 0.03);
         y = 0;
-        fall = walking ? 2.5 : 0;
+        fall = 0;
       }
       squash *= Math.exp(-dt * 9);
       spin *= Math.exp(-dt * 5);
@@ -237,23 +246,29 @@ export function createGuide({ R, spot, environment, still }) {
 
       // Look towards the pointer, or the way it is walking
       const px = still ? 0 : (pointer[0] - cx) / W;
-      const py = still ? 0 : (pointer[1] - r.top) / F;
-      const aim = walking ? Math.sign(speed) * 0.95 : Math.max(-0.7, Math.min(0.7, px * 1.6));
+      const py = still ? 0 : (pointer[1] - r.top) / H;
+      const aim = walking ? Math.sign(speed) * (1.2 - (climb / pace) * 0.5) : Math.max(-0.7, Math.min(0.7, px * 1.6));
       turn += (aim - turn) * e(7);
       nod += ((walking ? 0 : Math.max(-0.28, Math.min(0.2, py * 0.6))) - nod) * e(7);
 
       const breath = still ? 0 : Math.sin(time * 2.6) * 0.012;
       const s = 1 - squash - kick * 0.07 + breath + Math.min(0.12, Math.abs(fall) * 0.012);
-      robot.position.y = y;
+      const step = Math.sin(stride) * walk;
+      robot.position.y = y + Math.abs(step) * 0.09;
       robot.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
-      robot.rotation.set(0.1, turn * 0.55 + spin, walking ? -Math.sign(speed) * 0.07 : 0);
+      robot.rotation.set(0.1, turn * 0.55 + spin, step * 0.11);
       head.rotation.set(nod, turn * 0.45, still ? 0 : Math.sin(time * 1.3) * 0.035 + (mood === 'dizzy' ? Math.sin(time * 9) * 0.16 : 0));
       const air = Math.min(1, y * 1.4);
+      arms[0].rotation.x = step * 0.8;
+      arms[1].rotation.x = -step * 0.8;
       const wave = mood === 'talk' || mood === 'happy';
       arms[0].rotation.z = -0.25 - air * 1.5 + breath * 4;
       arms[1].rotation.z = 0.25 + air * 1.5 + (wave && !still ? 1.9 + Math.sin(time * 13) * 0.35 : wave ? 1.9 : 0);
       feet.forEach((foot, i) => {
-        foot.rotation.x = air * (i ? 0.5 : -0.4);
+        const lift = Math.sin(stride + (i ? Math.PI : 0)) * walk;
+        foot.position.y = Math.max(0, lift) * 0.13;
+        foot.position.z = 0.02 + Math.cos(stride + (i ? Math.PI : 0)) * walk * 0.17;
+        foot.rotation.x = air * (i ? 0.5 : -0.4) - lift * 0.3;
       });
       // Ears lag behind every jump, step and turn
       const sway = still ? 0 : Math.sin(time * 2.3) * 0.045 - speed * 0.0007;
@@ -282,10 +297,10 @@ export function createGuide({ R, spot, environment, still }) {
       cam.position.set(0, centre, far);
       cam.lookAt(0, centre, 0);
       cam.updateProjectionMatrix();
-      R.setViewport(cx - w / 2, F - r.bottom - base, w, h);
+      R.setViewport(cx - w / 2, H - r.bottom - base, w, h);
       R.clearDepth();
       R.render(scene, cam);
-      R.setViewport(0, 0, W, F);
+      R.setViewport(0, 0, W, H);
     },
     dispose() {
       scene.traverse((o) => {

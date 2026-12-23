@@ -8,19 +8,14 @@ import Guide from './components/Guide';
 import Info from './components/Info';
 import Secret from './components/Secret';
 import Nameplate, { plateClass } from './components/Nameplate';
-import SongPlayer from './components/SongPlayer';
 import Vinyl from './components/Vinyl';
 import { PULL_TIME } from './world/channel';
-import { HOLLOWS, ROOM, neighbour, pageFromHash, pages, parentOf, profile, songs } from './content';
+import { HOLLOWS, ROOM, neighbour, pageFromHash, pages, parentOf, profile } from './content';
 
 const INK = '#17141F';
 const kindOf = (page) => pages[page].kind;
 const hasTv = (page) => kindOf(page) === 'tv' && !pages[page].profile;
 const isTvKind = (kind) => kind === 'room' || kind === 'tv';
-// Room for the 60% Daily player on phones: text ends above it (matches --strip in App.css), and
-// the city only moves up a little, since the player stands beside it
-const STRIP = 228;
-const cityStrip = () => (window.innerHeight < 700 ? 118 : 64);
 const TURNS = 5; // Turns of a TV's knob to reach the hidden channel
 const SEEN = 'glenn-seen';
 const prefersStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -91,23 +86,8 @@ export default function App() {
     if (soundOn && Date.now() - wokeAt.current < 400) return;
     setSoundOn(!soundOn);
     setAwake(!soundOn);
-    setSong(false);
-    setNote('');
     sound.current?.toggle(!soundOn);
   };
-
-  // 60% Daily takes over from the site's own music while its player is open
-  const [song, setSong] = useState(false);
-  const [note, setNote] = useState('');
-  useEffect(() => {
-    sound.current?.hold(song);
-  }, [song]);
-  const songFailed = useCallback(() => {
-    setNote('YouTube is blocked here');
-    setSong(false);
-  }, []);
-  const strip = song ? (kind === 'city' ? cityStrip() : STRIP) : 0;
-  const stripRef = useRef(strip);
 
   // ---------- The opening shot ----------
   const bootRef = useRef(boot);
@@ -298,7 +278,6 @@ export default function App() {
           onIntro: (moment) => setBoot(moment === 'start' ? 'playing' : 'entering'),
           onFail: giveUp,
         });
-        world.current.setStrip(stripRef.current);
       })
       .catch(giveUp);
     return () => {
@@ -307,11 +286,6 @@ export default function App() {
       world.current = null;
     };
   }, [go, play, turnKnob]);
-
-  useLayoutEffect(() => {
-    stripRef.current = strip;
-    world.current?.setStrip(strip);
-  }, [strip]);
 
   useLayoutEffect(() => {
     sound.current?.scene(kindOf(page));
@@ -337,7 +311,7 @@ export default function App() {
 
   return (
     <div
-      className={`app ${diving ? 'diving' : ''} ${flat ? 'flat' : ''} ${song ? 'music' : ''} ${boot === 'entering' ? 'entering' : boot ? 'booting' : ''}`}
+      className={`app ${diving ? 'diving' : ''} ${flat ? 'flat' : ''} ${boot === 'entering' ? 'entering' : boot ? 'booting' : ''}`}
       data-k={kind}
       style={colors || undefined}
     >
@@ -432,19 +406,7 @@ export default function App() {
           <Info key={page} page={page} late={from !== null && !isTvKind(kindOf(from))} onPick={go} onHover={tick} />
         )}
       </main>
-      {song ? (
-        <SongPlayer songs={songs} quiet={diving} onClose={() => setSong(false)} onFail={songFailed} />
-      ) : (
-        <Vinyl
-          playing={soundOn && awake}
-          note={note}
-          onToggle={toggleSound}
-          onSong={() => {
-            setNote('');
-            setSong(true);
-          }}
-        />
-      )}
+      <Vinyl playing={soundOn && awake} onToggle={toggleSound} />
 
       {!flat && <Guide page={page} awake={!boot && !diving} spot={robot} react={react} play={play} />}
       {cut !== null && <CutIn page={cut} />}

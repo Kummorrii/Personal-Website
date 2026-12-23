@@ -1,181 +1,158 @@
 import * as T from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-// The first thing a new visitor sees: a TV in a dark room switches on, rolls through the
-// projects like an old set hunting for a signal, and settles on a live view of the city.
-// The camera then flies through the glass, and the picture becomes the page.
-const ON = 0.45; // The tube lights up
-const ROLL = 0.95; // The pictures start to roll
-const PUSH = 1.8; // The camera sets off
-const LAND = 3; // It is through the screen
+// The first thing a new visitor sees: a computer in a dark room lights up with the home page
+// on it, and the camera moves straight in until that screen is their own. The city is the real
+// one, and the page's buttons are the real ones too, scaled to sit on the monitor.
+const ON = 0.5; // The screen lights up
+const PUSH = 1.5; // The camera sets off
+const LAND = 3; // The page fills the window
 const FOV = 28;
 const half = Math.tan((FOV * Math.PI) / 360);
 const clamp = (x) => Math.min(1, Math.max(0, x));
-const ease = (x) => x * x * (3 - 2 * x);
+const ease = (x) => x * x * x * (x * (x * 6 - 15) + 10);
 
 const vertexShader = 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
-const fragmentShader =
-  `precision highp float;varying vec2 v;uniform sampler2D feed,p0,p1,p2,p3;uniform vec4 c0,c1,c2,c3;uniform vec4 tar;uniform vec3 h0,h1,h2,h3;
-uniform vec2 res,size,view,span;uniform float t,on,roll,pure,rush,ar;
-float h(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.54);}
-vec3 pic(sampler2D s,vec4 c,float a,vec3 hue,vec2 u){float ca=c.z*a/c.w;vec2 q=(u-.5)*(ca>ar?vec2(ar/ca,1.):vec2(1.,ca/ar))+.5;
- vec3 k=texture2D(s,vec2(c.x+q.x*c.z,1.-c.y-c.w+q.y*c.w)).rgb;return mix(k,vec3(dot(k,vec2(.5,.4).xyx))*hue,.4)*1.35;}
-vec3 live(vec2 m){vec2 u=(m-.5)*size/span+.5;return texture2D(feed,clamp(u,.001,.999)).rgb;}
-vec3 shown(vec2 u,vec2 m){float y=u.y+roll,i=floor(y);vec2 q=vec2(u.x,fract(y));vec3 k=i<.5?pic(p0,c0,tar.x,h0,q):i<1.5?pic(p1,c1,tar.y,h1,q):i<2.5?pic(p2,c2,tar.z,h2,q):i<3.5?pic(p3,c3,tar.w,h3,q):live(vec2(m.x,q.y));
- float bar=roll<3.999?smoothstep(.0,.035,q.y)*smoothstep(1.,.965,q.y):1.;return k*bar;}
-void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./9.),edge=mix(1.-smoothstep(.955,.985,e),1.,pure);
- // Once through the glass, read straight from the window so the hand-over is exact
- vec2 flat_=(gl_FragCoord.xy/res-.5)*view/size+.5,m=mix(v+c*dot(c,c)*.012*(1.-pure),flat_,pure);
- float wide=ease_(clamp(on*2.4,0.,1.)),tall=ease_(clamp((on-.42)/.58,0.,1.));vec2 u=m;u.y=(m.y-.5)/max(tall,.004)+.5;
- float moving=1.-smoothstep(3.6,4.,roll);u.x+=(h(vec2(floor(v.y*70.),floor(t*24.)))-.5)*.02*moving;
- float f=.0018*(1.-pure)+.004*moving+.02*rush;vec2 d=(m-.5)*f;
- vec3 k=tall>.99?vec3(shown(u+d,m+d).r,shown(u,m).g,shown(u-d,m-d).b):shown(clamp(u,.0,1.),m);
- float old=1.-pure;k*=1.-old*(.17-.17*sin(v.y*170.*6.283));k*=1.+old*(.2-.4*dot(c*.8,c*.8));
- k+=old*.05*h(floor(v*vec2(260.,150.))+floor(t*24.));
- float in_=step(abs(m.y-.5),tall*.5+.004)*step(abs(m.x-.5),wide*.5);
- float hot=1.-ease_(clamp((on-.35)/.65,0.,1.));vec3 beam=vec3(.75,.9,1.)*exp(-abs(m.y-.5)*mix(26.,90.,1.-tall))*smoothstep(wide*.5+.03,wide*.5-.1,abs(m.x-.5))*step(.001,on);
- k=k*in_+beam*hot*1.5+vec3(.55,.7,.9)*hot*in_*.35*step(.001,tall);
- gl_FragColor=vec4(mix(vec3(.012),k,edge),1.);}`.replace(/ease_\(/g, 'smoothstep(0.,1.,');
+const fragmentShader = `precision highp float;varying vec2 v;uniform sampler2D feed;uniform vec2 size,span;uniform float on,old;
+void main(){vec2 u=(v-.5)*size/span+.5,d=fwidth(u)*.25;
+ vec3 k=(texture2D(feed,u+d).rgb+texture2D(feed,u-d).rgb+texture2D(feed,u+vec2(d.x,-d.y)).rgb+texture2D(feed,u+vec2(-d.x,d.y)).rgb)*.25;
+ // It opens from a bright line, a little too bright at first
+ float wide=smoothstep(0.,.35,on),tall=smoothstep(.25,.8,on);vec2 a=abs(v-.5);
+ float in_=step(a.x,wide*.5)*step(a.y,max(tall*.5,.003))*step(.001,on),hot=1.-smoothstep(.3,1.,on);
+ k=k*(1.+hot*1.6)+vec3(.62,.72,1.)*hot*(.3+.7*exp(-a.y*14.));
+ vec2 c=v*2.-1.;k*=1.-old*(.05-.05*sin(v.y*240.*6.283))-old*.16*dot(c,c)*.5;
+ // Black glass, faintly lit by the room
+ vec3 glass=vec3(.012,.011,.02)+.012*smoothstep(.5,1.4,v.x+v.y);
+ gl_FragColor=vec4(mix(glass,k,in_),1.);}`;
 
-export function createIntro({ R, S, set, lights, pictures, hues, drawCity, grab }) {
-  const cam = new T.PerspectiveCamera(FOV, 1, 0.05, 80);
-  const { width: sw, height: sh } = set.screen.geometry.parameters;
-  const centre = set.screen.position.clone();
+export function createIntro({ R, environment, ui, W, H }) {
+  const aspect = W / H;
+  // The screen is one unit tall and wide enough for the whole page. On phones it is still a
+  // computer, with the page in the middle and more of the city either side.
+  const wide = Math.max(aspect, 1.6);
+  const S = new T.Scene();
+  const cam = new T.PerspectiveCamera(FOV, aspect, 0.05, 60);
+  S.environment = environment;
+  S.environmentIntensity = 0.035;
+  S.background = new T.Color('#010103');
   const uniforms = {
     feed: { value: null },
-    tar: { value: new T.Vector4(1, 1, 1, 1) },
-    res: { value: new T.Vector2() },
-    size: { value: new T.Vector2(sw, sh) },
-    view: { value: new T.Vector2() },
-    span: { value: new T.Vector2() },
-    ar: { value: sw / sh },
+    size: { value: new T.Vector2(wide, 1) },
+    span: { value: new T.Vector2(1, 1) },
+    on: { value: 0 },
+    old: { value: 1 },
   };
-  ['t', 'on', 'roll', 'pure', 'rush'].forEach((name) => {
-    uniforms[name] = { value: 0 };
-  });
-  pictures.forEach((_, i) => {
-    uniforms[`p${i}`] = { value: null };
-    uniforms[`c${i}`] = { value: new T.Vector4(0, 0, 1, 1) };
-    uniforms[`h${i}`] = { value: hues[i] };
-  });
-  const picture = new T.ShaderMaterial({ uniforms, vertexShader, fragmentShader, toneMapped: false });
-  const usual = set.screen.material;
+  const mesh = (geometry, material, x, y, z) => {
+    const o = new T.Mesh(geometry, material);
+    o.position.set(x, y, z);
+    S.add(o);
+    return o;
+  };
+  const plastic = new T.MeshPhysicalMaterial({ color: '#23202c', roughness: 0.42, clearcoat: 0.4 });
+  const dark = new T.MeshStandardMaterial({ color: '#17151f', roughness: 0.6 });
 
-  // A dark room, lit only by the TV itself
-  const room = new T.Group();
-  const glow = new T.PointLight('#a9c8ff', 0, 14, 1.6);
-  glow.position.set(centre.x, centre.y + 0.2, centre.z + 1.7);
-  const ground = new T.Mesh(new T.PlaneGeometry(40, 30), new T.MeshStandardMaterial({ color: '#2a2540', roughness: 0.62, metalness: 0.1 }));
-  ground.rotation.x = -Math.PI / 2;
-  const spill = new T.PointLight('#8f7bff', 0, 12, 1.4);
-  spill.position.set(0, 1.4, 4.4);
-  // A halo on the wall behind it, so the set stands out as a silhouette
-  const wall = new T.Mesh(new T.PlaneGeometry(40, 22), new T.MeshStandardMaterial({ color: '#4a4466', roughness: 0.85 }));
-  wall.position.set(0, 9, -4.6);
-  const halo = new T.PointLight('#8f7bff', 0, 16, 1.3);
-  halo.position.set(0, centre.y + 0.5, -2.6);
-  room.add(glow, spill, ground, wall, halo);
-  S.add(room);
-  const before = { env: S.environmentIntensity, lights: lights.map((l) => l.intensity) };
-  const away = S.children.filter((o) => o.isMesh || o.isGroup).filter((o) => o !== room && o !== set.G && o.visible);
-  away.forEach((o) => {
-    o.visible = false;
-  });
-  S.environmentIntensity = 0.05;
-  lights[0].intensity = 0;
-  lights[1].intensity = 0.9;
-  set.screen.material = picture;
-  set.gl.visible = false; // It would mirror the lights
-  set.G.position.set(0, 0, 0);
-  set.G.rotation.set(0, 0, 0);
-  set.G.scale.setScalar(1);
+  mesh(new T.PlaneGeometry(wide, 1), new T.ShaderMaterial({ uniforms, vertexShader, fragmentShader, toneMapped: false }), 0, 0, 0);
+  // The frame, with a deeper edge along the bottom
+  const rim = 0.032;
+  const chin = 0.085;
+  const outline = (path, x, y, w, h, r) => {
+    path.moveTo(x + r, y);
+    path.lineTo(x + w - r, y);
+    path.quadraticCurveTo(x + w, y, x + w, y + r);
+    path.lineTo(x + w, y + h - r);
+    path.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    path.lineTo(x + r, y + h);
+    path.quadraticCurveTo(x, y + h, x, y + h - r);
+    path.lineTo(x, y + r);
+    path.quadraticCurveTo(x, y, x + r, y);
+    return path;
+  };
+  const frame = outline(new T.Shape(), -wide / 2 - rim, -0.5 - chin, wide + rim * 2, 1 + rim + chin, 0.045);
+  frame.holes.push(outline(new T.Path(), -wide / 2, -0.5, wide, 1, 0.006));
+  mesh(
+    new T.ExtrudeGeometry(frame, { depth: 0.03, bevelThickness: 0.006, bevelSize: 0.005, bevelSegments: 3, curveSegments: 10 }),
+    plastic,
+    0,
+    0,
+    -0.022,
+  );
+  mesh(new RoundedBoxGeometry(wide + rim, 1 + chin, 0.07, 3, 0.03), dark, 0, -chin / 2 + rim / 2, -0.065);
+  // The stand, the desk and a keyboard
+  const desk = -0.5 - chin - 0.17;
+  mesh(new RoundedBoxGeometry(0.2, 0.34, 0.05, 3, 0.02), plastic, 0, desk + 0.16, -0.1);
+  mesh(new RoundedBoxGeometry(0.62, 0.022, 0.34, 3, 0.01), plastic, 0, desk + 0.011, 0);
+  const top = mesh(
+    new T.PlaneGeometry(14, 5),
+    new T.MeshStandardMaterial({ color: '#2b263b', roughness: 0.85 }),
+    0,
+    desk,
+    0.4,
+  );
+  top.rotation.x = -Math.PI / 2;
+  mesh(new T.PlaneGeometry(20, 12), new T.MeshStandardMaterial({ color: '#4a4466', roughness: 0.9 }), 0, 1, -1.5);
+  mesh(new RoundedBoxGeometry(1.02, 0.025, 0.34, 3, 0.012), dark, 0, desk + 0.013, 0.52);
+  const keys = new T.InstancedMesh(new RoundedBoxGeometry(0.055, 0.022, 0.052, 2, 0.008), plastic, 75);
+  const spot = new T.Matrix4();
+  for (let i = 0; i < 75; i++)
+    keys.setMatrixAt(i, spot.makeTranslation(((i % 15) - 7) * 0.065, desk + 0.034, 0.4 + Math.floor(i / 15) * 0.061));
+  S.add(keys);
+  const lamp = new T.MeshBasicMaterial({ color: '#ff5a2a', toneMapped: false });
+  mesh(new T.CircleGeometry(0.009, 20), lamp, 0, -0.5 - chin / 2, 0.016);
 
+  // Everything in the room is lit by the screen
+  const light = (color, reach, x, y, z) => {
+    const l = new T.PointLight(color, 0, reach, 1.5);
+    l.position.set(x, y, z);
+    S.add(l);
+    return l;
+  };
+  const glow = light('#cdbcff', 7, 0, 0.1, 0.75);
+  const halo = light('#c79bff', 7, 0, 0.35, -0.75);
+
+  const start = Math.max(1 / 0.56, wide / (aspect * 0.86)); // How much is in view, in screen heights
   let t = 0;
-  const from = new T.Vector3();
-  const look = new T.Vector3();
-  const black = new T.Color('#000');
-  const was = new T.Color();
-  const size = new T.Vector2();
-  const violet = new T.Color('#8f7bff');
-  const tint = new T.Color();
+  let high = start;
+  let size = [1, 1];
+  const show = () => {
+    ui.style.transform = `scale(${1 / high})`;
+    ui.style.opacity = clamp((t - ON - 0.3) / 0.35);
+  };
+  show();
 
   return {
-    // Draws one frame; true once the camera is through the screen
-    step(dt, W, F) {
+    // Moves on, and says how much wider than the window the city must be drawn to fill the screen
+    plan(dt) {
       t += dt;
-      const aspect = W / F;
-      const x = clamp((t - PUSH) / (LAND - PUSH));
-      const k = x ** 2.3;
-      const pane = Math.min(sh, sw / aspect) * 0.84; // Height of the window when it lands on the glass
-      const start = Math.max(6, 5.4 / aspect);
-      const high = Math.exp(Math.log(start) * (1 - k) + Math.log(pane) * k);
-      const dist = high / (2 * half);
-      const swing = (1 - ease(clamp(t / LAND))) * (1 - k);
-      from.set(centre.x - swing * dist * 0.3, centre.y + swing * dist * 0.09, centre.z + dist);
-      look.set(centre.x, centre.y - 0.12 * (1 - k), centre.z);
-
-      uniforms.t.value = t;
-      uniforms.on.value = clamp((t - ON) / 0.5);
-      uniforms.roll.value = 4 * (1 - (1 - clamp((t - ROLL) / (PUSH - ROLL + 0.05))) ** 2.6);
-      uniforms.pure.value = ease(clamp((x - 0.72) / 0.28));
-      uniforms.rush.value = Math.sin(Math.PI * clamp((x - 0.45) / 0.55)) ** 2;
-      pictures.forEach((p, i) => {
-        uniforms[`p${i}`].value = p.tex;
-        uniforms[`c${i}`].value.set(...p.crop);
-        uniforms.tar.value.setComponent(i, p.ar);
-      });
-      uniforms.view.value.set(pane * aspect, pane);
-
-      // The city, drawn wide enough to fill whatever part of the screen is in sight
-      const spanX = Math.max(pane * aspect, Math.min(sw, high * aspect * 1.25));
-      const spanY = Math.max(pane, Math.min(sh, high * 1.25));
-      const [zx, zy] = k >= 1 ? [1, 1] : [spanX / (pane * aspect), spanY / pane];
-      uniforms.span.value.set(zx * pane * aspect, zy * pane);
-      drawCity(dt, zx, zy, t);
-      uniforms.feed.value = grab();
-      if (x >= 1) return true;
-
-      R.getDrawingBufferSize(size);
-      uniforms.res.value.copy(size);
-      const lit = uniforms.on.value;
-      const flash = Math.exp(-(((t - ON - 0.3) * 6) ** 2));
-      const passing = hues[Math.min(3, Math.floor(uniforms.roll.value))];
-      tint.setRGB(passing.x, passing.y, passing.z).lerp(violet, clamp(uniforms.roll.value - 3));
-      glow.color.lerp(tint, 0.2);
-      spill.color.copy(glow.color);
-      halo.color.copy(glow.color);
-      glow.intensity = lit * 9 + flash * 12;
-      spill.intensity = lit * 16 + flash * 14;
-      halo.intensity = lit * 26 + flash * 30;
-      cam.aspect = aspect;
-      cam.position.copy(from);
-      cam.lookAt(look);
-      cam.updateProjectionMatrix();
-      R.getClearColor(was);
-      const alpha = R.getClearAlpha();
-      R.setClearColor(black, 1);
+      high = start ** (1 - ease(clamp((t - PUSH) / (LAND - PUSH))));
+      size = [Math.max(1, Math.min(wide, high * aspect * 1.1) / aspect), 1];
+      return size;
+    },
+    // Puts what was just drawn on the monitor. True once the camera has arrived.
+    draw(feed) {
+      show();
+      if (t >= LAND) return true;
+      uniforms.feed.value = feed;
+      uniforms.span.value.set(size[0] * aspect, size[1]);
+      uniforms.on.value = clamp((t - ON) / 0.6);
+      uniforms.old.value = clamp((high - 1) / (start - 1));
+      lamp.color.set(t > ON ? '#6dffb0' : '#ff5a2a');
+      const lit = uniforms.on.value + 0.9 * Math.exp(-(((t - ON - 0.25) * 6) ** 2));
+      glow.intensity = lit * 1.1;
+      halo.intensity = lit * 2.1;
+      cam.position.set(0, 0, high / (2 * half));
       R.clear();
       R.render(S, cam);
-      R.setClearColor(was, alpha);
       return false;
     },
-    // When the city should start to rise, so it is still building as the camera arrives
-    rising: () => t > PUSH - 0.35,
+    // The city builds itself as the screen comes on
+    rising: () => t > ON + 0.1,
     end() {
-      S.remove(room);
-      [ground, wall].forEach((o) => {
-        o.geometry.dispose();
-        o.material.dispose();
+      ui.style.transform = ui.style.opacity = '';
+      S.traverse((o) => {
+        o.geometry?.dispose();
+        o.material?.dispose();
       });
-      picture.dispose();
-      away.forEach((o) => {
-        o.visible = true;
-      });
-      S.environmentIntensity = before.env;
-      lights.forEach((l, i) => {
-        l.intensity = before.lights[i];
-      });
-      set.screen.material = usual;
-      set.gl.visible = true;
+      keys.dispose();
     },
   };
 }

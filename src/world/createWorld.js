@@ -22,7 +22,7 @@ const roomTextTop = () => document.querySelector('.copy.home')?.offsetTop ?? win
 //   channel(state)   show the hidden channel ({ pull: page or null }), or null for normal TV
 // With intro set, it opens on a TV in a dark room; onIntro('start') then onIntro('arrive') report it.
 // beat() gives the music's position in beats, or null when it isn't playing.
-export function createWorld({ host, tag, robot, plates, page, still, onPick, onHover, onTurn, beat, intro: opening, onIntro, onFail }) {
+export function createWorld({ host, tag, ui, robot, plates, page, still, onPick, onHover, onTurn, beat, intro: opening, onIntro, onFail }) {
   const canvas = document.createElement('canvas'),
     stop = new AbortController(),
     { signal } = stop;
@@ -698,7 +698,6 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
     return [3, 2, 0, 1].find((i) => Math.hypot(x - portals[i].x, y - portals[i].y) < portals[i].r) ?? -1;
   }
   let wide = [1, 1],
-    settle = 0, // Extra distance, used up as the camera glides to a stop after the intro
     settling = true;
   function hubStep(dt) {
     const e = (r) => 1 - Math.exp(-dt * r),
@@ -712,10 +711,8 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
       lz = L.look[2],
       ti = L.tilt;
     hc.aspect = W / H;
-    // wide draws more of the city around the usual view, for the TV screen in the intro
+    // wide draws more of the city around the usual view, for the monitor in the intro
     hc.setViewOffset(W, H, -((wide[0] - 1) / 2) * W, -((wide[1] - 1) / 2) * H, wide[0] * W, wide[1] * H);
-    settle *= settling ? Math.exp(-dt * 3) : 1;
-    D *= 1 + settle;
     const tl = ti - par.y * 0.07;
     hc.position.set(lx + par.x * 2.2, ly + Math.sin(tl) * D, lz + Math.cos(tl) * D);
     hc.lookAt(lx, ly, lz);
@@ -760,13 +757,13 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
         p.u.tar.value = s.ar;
       }
       hd.set(a[0], cy, a[1]).project(hc);
-      p.x = (hd.x * 0.5 + 0.5) * W;
-      p.y = (0.5 - hd.y * 0.5) * H;
+      p.x = (hd.x * wide[0] * 0.5 + 0.5) * W;
+      p.y = (0.5 - hd.y * wide[1] * 0.5) * H;
       qa.set(r * p.s, 0, 0)
         .applyQuaternion(hc.quaternion)
         .add(p.o.position)
         .project(hc);
-      p.r = Math.hypot((qa.x * 0.5 + 0.5) * W - p.x, (0.5 - qa.y * 0.5) * H - p.y);
+      p.r = Math.hypot((qa.x * wide[0] * 0.5 + 0.5) * W - p.x, (0.5 - qa.y * wide[1] * 0.5) * H - p.y);
       const b = plates[i];
       if (!b) return;
       const bw = Math.min(small() ? 0.4 * W : 1e9, Math.max(small() ? 108 : 150, p.r * 1.42));
@@ -946,17 +943,13 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
   // ---------- Opening shot ----------
   let film = null,
     flare = 0; // The city lights up as the camera arrives
-  function endFilm(skipped) {
+  function endFilm() {
     if (!film) return;
     film.end();
     film = null;
     wide = [1, 1];
     settling = true;
-    if (skipped) settle = 0.15;
-    // A shock wave rolls out through the city, and the TVs slide in from the side
-    hu.m.value.set(0, 0, small() ? 1.4 : 2.4);
-    vx = vxT - W * 0.45;
-    flare = 1;
+    flare = 0.7;
     onIntro('arrive');
   }
   // ---------- Hidden channel ----------
@@ -1062,6 +1055,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     }
   }
   function size() {
+    endFilm(); // It is framed for one window size
     W = window.innerWidth;
     H = window.innerHeight;
     R.setSize(W, H, false);
@@ -1173,9 +1167,8 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     par.y += ((still ? 0 : mxy[1] / H - 0.5) - par.y) * e(4);
     if (film) {
       par.set(0, 0);
-      const done = film.step(dt, W, H);
-      if (done) endFilm();
-      return;
+      wide = film.plan(dt);
+      settling = film.rising();
     }
     if (trans) {
       // Time almost stops while the project's name slams across the screen
@@ -1277,8 +1270,13 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
       cy = 3.6;
     cam.position.set(par.x * 1.5, cy - par.y * 0.7, dist);
     cam.lookAt(0, cy - par.y * 0.25, 0);
-    cam.setViewOffset(W, H, vx, H / 2 + cy * U - (H - fl), W, H);
+    const [zx, zy] = wide;
+    cam.setViewOffset(W, H, vx - ((zx - 1) / 2) * W, H / 2 + cy * U - (H - fl) - ((zy - 1) / 2) * H, zx * W, zy * H);
     R.render(S, cam);
+    if (film) {
+      if (film.draw(grab())) endFilm();
+      return;
+    }
     guideStep(dt);
     glitchStep(dt);
   }
@@ -1291,7 +1289,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
   host.append(canvas);
   function setPage(next) {
     if (next === page) return;
-    endFilm(true);
+    endFilm();
     const prev = page,
       from = kind(),
       flown = landed;
@@ -1330,7 +1328,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     if (to === 'tv') tvs[TVS.indexOf(page)].u.stat.value = 1;
   }
   function startDive(next, done) {
-    endFilm(true);
+    endFilm();
     trans = { done, hold: 0.42 };
     diveI = HOLLOWS.indexOf(next);
     dive = 0.001;
@@ -1341,28 +1339,13 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     hov = -1;
     pose();
   }
-  if (opening && !still && kind() === 'city') {
-    settle = 0.5;
-    settling = false;
-    film = createIntro({
-      R,
-      S,
-      set: tvs[0],
-      lights: [key, rim],
-      pictures: pi,
-      hues: pc,
-      grab,
-      drawCity(dt, x, y) {
-        wide = [x, y];
-        settling = film.rising();
-        R.clear();
-        hubStep(dt);
-      },
-    });
-  }
   if (kind() === 'hollow') base = 'hollow';
   hole = inTvs(kind()) ? 1 : 0;
   size();
+  if (opening && !still && kind() === 'city') {
+    settling = false;
+    film = createIntro({ R, environment: S.environment, ui, W, H });
+  }
   hu.en.value = still ? 1 : 0;
   fuzz.material.uniforms.a.value = 0;
   if (still)
@@ -1402,7 +1385,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     setPage,
     dive: startDive,
     react: (mood) => guide?.react(mood),
-    skipIntro: () => endFilm(true),
+    skipIntro: () => endFilm(),
     hover(i) {
       hh = i;
     },
@@ -1426,6 +1409,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
       if (o && !still && (!was || !secret)) o.u.stat.value = 0.9;
     },
     dispose() {
+      film?.end();
       if (gone) return;
       gone = true;
       cancelAnimationFrame(frame);

@@ -47,7 +47,7 @@ export default function App() {
   const [flat, setFlat] = useState(false); // No 3D available: show a plain version instead
   const [soundOn, setSoundOn] = useState(false);
   const [awake, setAwake] = useState(false); // Waits for a click, like all sound in browsers
-  // The opening shot: 'loading', then 'playing', then 'entering' as the page slides in, then null
+  // The opening shot: 'loading', then 'playing', then 'entering' once the page has arrived, then null
   const [boot, setBoot] = useState(() => (wantsIntro() ? 'loading' : null));
   const [secret, setSecret] = useState(null); // The hidden channel: { pulled, pulling }
   const { page, from } = view;
@@ -62,6 +62,7 @@ export default function App() {
   const wokeAt = useRef(0);
   const host = useRef(null);
   const tag = useRef(null);
+  const ui = useRef(null); // Everything but the 3D scene, so the opening shot can put it on a monitor
   const plates = useRef([]);
   const moveFocus = useRef(false);
   const robot = useRef(null);
@@ -266,6 +267,7 @@ export default function App() {
         world.current = createWorld({
           host: host.current,
           tag: tag.current,
+          ui: ui.current,
           robot: robot.current,
           plates: plates.current,
           page: pageRef.current,
@@ -321,114 +323,116 @@ export default function App() {
       <div className="world" ref={host} aria-hidden="true" />
       {flat && p.art && <div className="flat-art" style={{ backgroundImage: `url("${p.art}")` }} />}
 
-      <header className="top">
-        {kind === 'city' ? (
-          <div className="id">
-            <h1 className="disp" tabIndex={-1}>
-              {profile.name}
-            </h1>
-            <p>{profile.intro}</p>
-          </div>
-        ) : (
-          <div className="crumb">
+      <div className="ui" ref={ui}>
+        <header className="top">
+          {kind === 'city' ? (
+            <div className="id">
+              <h1 className="disp" tabIndex={-1}>
+                {profile.name}
+              </h1>
+              <p>{profile.intro}</p>
+            </div>
+          ) : (
+            <div className="crumb">
+              <button
+                type="button"
+                className="back"
+                aria-label={kind === 'tv' ? 'Back to all TVs' : 'Back to home'}
+                onClick={() => go(parentOf(page))}
+              >
+                <svg width="30" height="24" viewBox="0 0 30 24" fill="none" stroke="currentColor" strokeWidth="4.5" aria-hidden="true">
+                  <path d="M12 2 4 9l8 7M5 9h13a6 6 0 0 1 0 13h-6" />
+                </svg>
+              </button>
+              <span className="pill where">{kind === 'hollow' ? 'Projects' : kind === 'room' ? 'Home' : 'About me'}</span>
+            </div>
+          )}
+          <div className="corner">
             <button
               type="button"
-              className="back"
-              aria-label={kind === 'tv' ? 'Back to all TVs' : 'Back to home'}
-              onClick={() => go(parentOf(page))}
+              className={`pill sound ${soundOn ? 'on' : ''}`}
+              aria-label="Sound"
+              aria-pressed={soundOn}
+              onClick={toggleSound}
             >
-              <svg width="30" height="24" viewBox="0 0 30 24" fill="none" stroke="currentColor" strokeWidth="4.5" aria-hidden="true">
-                <path d="M12 2 4 9l8 7M5 9h13a6 6 0 0 1 0 13h-6" />
-              </svg>
+              {soundOn ? <FaVolumeHigh aria-hidden="true" /> : <FaVolumeXmark aria-hidden="true" />}
+              <span>{soundOn ? 'Sound on' : 'Sound off'}</span>
             </button>
-            <span className="pill where">{kind === 'hollow' ? 'Projects' : kind === 'room' ? 'Home' : 'About me'}</span>
+            <nav className="pill links" aria-label="Contact">
+              {profile.links.map(([label, href]) => (
+                <a
+                  key={label}
+                  href={href}
+                  onPointerEnter={tick}
+                  {...(href.startsWith('http') && { target: '_blank', rel: 'noopener noreferrer' })}
+                >
+                  {label}
+                </a>
+              ))}
+            </nav>
           </div>
-        )}
-        <div className="corner">
-          <button
-            type="button"
-            className={`pill sound ${soundOn ? 'on' : ''}`}
-            aria-label="Sound"
-            aria-pressed={soundOn}
-            onClick={toggleSound}
-          >
-            {soundOn ? <FaVolumeHigh aria-hidden="true" /> : <FaVolumeXmark aria-hidden="true" />}
-            <span>{soundOn ? 'Sound on' : 'Sound off'}</span>
-          </button>
-          <nav className="pill links" aria-label="Contact">
-            {profile.links.map(([label, href]) => (
-              <a
-                key={label}
-                href={href}
-                onPointerEnter={tick}
-                {...(href.startsWith('http') && { target: '_blank', rel: 'noopener noreferrer' })}
-              >
-                {label}
-              </a>
-            ))}
-          </nav>
-        </div>
-      </header>
+        </header>
 
-      <main>
-        <div className="plates" role="group" aria-label="Projects" key={flat ? 'flat' : 'world'}>
-          {HOLLOWS.map((i, n) => (
+        <main>
+          <div className="plates" role="group" aria-label="Projects" key={flat ? 'flat' : 'world'}>
+            {HOLLOWS.map((i, n) => (
+              <button
+                key={i}
+                type="button"
+                className={plateClass(i)}
+                ref={(el) => {
+                  plates.current[n] = el;
+                }}
+                onClick={() => go(i)}
+                onPointerEnter={() => hoverPlate(n)}
+                onPointerLeave={() => world.current?.hover(-1)}
+                onFocus={() => world.current?.hover(n)}
+                onBlur={() => world.current?.hover(-1)}
+              >
+                {flat && <span className="orb" style={{ backgroundImage: `url("${pages[i].art}")` }} />}
+                <Nameplate page={i} />
+                <i>{pages[i].what}</i>
+              </button>
+            ))}
+          </div>
+          {secret ? (
+            <Secret
+              {...secret}
+              onPull={pull}
+              onOpen={go}
+              onLeave={() => {
+                play('tv');
+                leaveSecret();
+              }}
+            />
+          ) : (
+            <Info key={page} page={page} late={from !== null && !isTvKind(kindOf(from))} onPick={go} onHover={tick} />
+          )}
+        </main>
+        <Vinyl playing={soundOn && awake} onToggle={toggleSound} />
+
+        {!flat && <Guide page={page} awake={!boot && !diving} spot={robot} react={react} play={play} />}
+        {cut !== null && <CutIn page={cut} />}
+
+        <Arrow to={neighbour(page, -1)} direction="prev" onClick={() => go(neighbour(page, -1))} />
+        <Arrow to={neighbour(page, 1)} direction="next" onClick={() => go(neighbour(page, 1))} />
+
+        <nav className="dock" aria-label="Pages">
+          {[...HOLLOWS, ROOM].map((i) => (
             <button
               key={i}
               type="button"
-              className={plateClass(i)}
-              ref={(el) => {
-                plates.current[n] = el;
-              }}
+              className={i === ROOM ? 'abt' : undefined}
+              style={i === ROOM ? undefined : { '--im': `url("${pages[i].art}")` }}
+              aria-current={i === page || (i === ROOM && kind === 'tv') ? 'page' : undefined}
               onClick={() => go(i)}
-              onPointerEnter={() => hoverPlate(n)}
-              onPointerLeave={() => world.current?.hover(-1)}
-              onFocus={() => world.current?.hover(n)}
-              onBlur={() => world.current?.hover(-1)}
+              onPointerEnter={tick}
             >
-              {flat && <span className="orb" style={{ backgroundImage: `url("${pages[i].art}")` }} />}
-              <Nameplate page={i} />
-              <i>{pages[i].what}</i>
+              <span>{pages[i].name}</span>
             </button>
           ))}
-        </div>
-        {secret ? (
-          <Secret
-            {...secret}
-            onPull={pull}
-            onOpen={go}
-            onLeave={() => {
-              play('tv');
-              leaveSecret();
-            }}
-          />
-        ) : (
-          <Info key={page} page={page} late={from !== null && !isTvKind(kindOf(from))} onPick={go} onHover={tick} />
-        )}
-      </main>
-      <Vinyl playing={soundOn && awake} onToggle={toggleSound} />
-
-      {!flat && <Guide page={page} awake={!boot && !diving} spot={robot} react={react} play={play} />}
-      {cut !== null && <CutIn page={cut} />}
-
-      <Arrow to={neighbour(page, -1)} direction="prev" onClick={() => go(neighbour(page, -1))} />
-      <Arrow to={neighbour(page, 1)} direction="next" onClick={() => go(neighbour(page, 1))} />
-
-      <nav className="dock" aria-label="Pages">
-        {[...HOLLOWS, ROOM].map((i) => (
-          <button
-            key={i}
-            type="button"
-            className={i === ROOM ? 'abt' : undefined}
-            style={i === ROOM ? undefined : { '--im': `url("${pages[i].art}")` }}
-            aria-current={i === page || (i === ROOM && kind === 'tv') ? 'page' : undefined}
-            onClick={() => go(i)}
-            onPointerEnter={tick}
-          >
-            <span>{pages[i].name}</span>
-          </button>
-        ))}
-      </nav>
+        </nav>
+      </div>
       <div className="tag" ref={tag} aria-hidden="true" />
       {boot === 'loading' && <div className="cover" />}
     </div>

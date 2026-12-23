@@ -214,16 +214,17 @@ export const pages = [
   },
 ];
 
-// The robot guide. It says the first line when a visitor reaches a page, and the rest when tapped.
+// Gamay, the Bangboo guide. It says the first line when a visitor reaches a page, and the rest when tapped.
 export const guide = {
   name: 'Gamay',
-  dizzy: { text: 'Whoa, whoa. Everything is spinning.' },
+  dizzy: { text: 'Ehn... naaah... Everything is spinning.' },
   lines: {
     home: [
-      { text: 'Hi, I’m Gamay! Tap a glowing circle to dive into a project.' },
+      { text: 'Ehn-nah! I’m Gamay. Tap a glowing circle to dive into a project.' },
       { text: 'Not sure where to start? Cosima has a whole galaxy in it.', to: '#cosima', label: 'Go to Cosima' },
       { text: 'Those TVs are all about Glenn.', to: '#about', label: 'Meet Glenn' },
       { text: 'My name means “small” in Cebuano. I prefer “compact”.' },
+      { text: 'I’m a fan-made Bangboo! The real ones live in Zenless Zone Zero, by HoYoverse.' },
     ],
     cosima: [
       { text: '60,000 stars in here. Please don’t ask me to count them.' },
@@ -247,9 +248,9 @@ export const guide = {
       { text: 'Hiring? Say hi!', to: '#contact', label: 'Contact Glenn' },
     ],
     hackathon: [{ text: 'One day, one team, one app that gets you lost.' }, { text: 'Third place! I’ve told everyone.' }],
-    toolkit: [{ text: 'So many tools. I only have two hands.' }, { text: 'Python, C, Three.js... I speak fluent beep.' }],
-    'off-the-clock': [{ text: 'Psst. Try turning that TV’s knob. Five times.' }, { text: 'I’m not in any gacha banner yet. Rude.' }],
-    contact: [{ text: 'Go on, say hi! I’ll hold the envelope.' }, { text: 'Beep beep. That means “send it”.' }],
+    toolkit: [{ text: 'So many tools. I only have two hands.' }, { text: 'Python, C, Three.js... I only speak Bangboo.' }],
+    'off-the-clock': [{ text: 'Psst. Try turning that TV’s knob. Five times.' }, { text: 'Glenn pulls for everyone except me. Rude.' }],
+    contact: [{ text: 'Go on, say hi! I’ll hold the envelope.' }, { text: 'Ehn-nah nah! That means “send it”.' }],
   },
 };
 

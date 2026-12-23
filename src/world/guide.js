@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-// Gamay ("small" in Cebuano), the little robot who shows visitors around. It is drawn wherever
+// Gamay ("small" in Cebuano), a fan-made Bangboo who shows visitors around. Bangboo are from
+// Zenless Zone Zero by HoYoverse; this one is an original design, not one from the game. It is drawn wherever
 // its button sits on the page, so the page's layout decides where it stands.
 const TALL = 2.45; // Its height, which fills the button
 const GRAVITY = 17;
@@ -38,114 +39,128 @@ export function createGuide({ R, spot, environment, still }) {
   body.add(head);
   scene.add(robot);
 
-  // Boots
+  // Stubby feet
   const feet = [-1, 1].map((side) => {
     const foot = new T.Group();
-    foot.position.set(side * 0.24, 0, 0);
-    add(foot, new T.CylinderGeometry(0.09, 0.09, 0.3, 14), steel, 0, 0.3, 0);
-    add(foot, box(0.34, 0.24, 0.46, 0.1), ink, 0, 0.12, 0.06);
+    foot.position.set(side * 0.27, 0, 0.02);
+    add(foot, new T.SphereGeometry(0.2, 24, 18), ink, 0, 0.13, 0.05).scale.set(1, 0.68, 1.3);
     robot.add(foot);
     return foot;
   });
-  // A stubby jacket with a zip and a pocket
-  add(body, box(0.86, 0.66, 0.62, 0.2), orange, 0, 0.7, 0);
-  add(body, box(0.7, 0.16, 0.66, 0.07), ink, 0, 0.44, 0);
-  add(body, box(0.045, 0.42, 0.05, 0.02), steel, 0, 0.72, 0.3);
-  add(body, box(0.2, 0.13, 0.05, 0.03), yellow, 0.23, 0.76, 0.3);
+  // One round body that is mostly face
+  const EGG = [0.76, 0.71, 0.66];
+  const middle = 0.72;
+  head.position.y = 0.12;
+  add(head, new T.SphereGeometry(1, 56, 40), cream, 0, middle, 0).scale.set(...EGG);
+  // An orange hoodie on the lower half, with a zip, a pocket and a round tail
+  add(head, new T.SphereGeometry(1, 56, 20, 0, Math.PI * 2, Math.PI * 0.62, Math.PI * 0.38), orange, 0, middle, 0).scale.set(
+    EGG[0] * 1.04,
+    EGG[1] * 1.04,
+    EGG[2] * 1.04,
+  );
+  const collar = add(head, new T.TorusGeometry(0.725, 0.06, 14, 56), ink, 0, middle - 0.27, 0);
+  collar.rotation.x = Math.PI / 2;
+  collar.scale.set(1, EGG[2] / EGG[0], 1);
+  add(head, box(0.2, 0.15, 0.07, 0.03), yellow, 0.27, 0.27, 0.51).rotation.set(0.5, 0.35, 0);
+  add(head, box(0.045, 0.26, 0.06, 0.02), steel, 0, 0.29, 0.555).rotation.x = 0.55;
+  add(head, new T.SphereGeometry(0.17, 20, 16), cream, 0, 0.42, -0.66);
+  body.add(head);
   const arms = [-1, 1].map((side) => {
     const arm = new T.Group();
-    arm.position.set(side * 0.47, 0.88, 0);
-    add(arm, new T.CapsuleGeometry(0.1, 0.22, 6, 14), orange, 0, -0.16, 0);
-    add(arm, new T.SphereGeometry(0.13, 18, 14), ink, 0, -0.36, 0);
+    arm.position.set(side * 0.7, 0.58, 0.06);
+    add(arm, new T.CapsuleGeometry(0.095, 0.14, 6, 14), orange, 0, -0.1, 0);
+    add(arm, new T.SphereGeometry(0.12, 18, 14), cream, 0, -0.25, 0);
     body.add(arm);
     return arm;
   });
-  // An old monitor for a head, with a dial on one side
-  head.position.y = 1.02;
-  add(head, box(1.34, 1.02, 0.86, 0.2), cream, 0, 0.5, 0);
-  add(head, box(0.96, 0.74, 0.3, 0.14), ink, 0, 0.5, -0.42);
-  add(head, box(1.12, 0.8, 0.1, 0.16), ink, 0, 0.52, 0.41);
-  const dial = add(head, new T.CylinderGeometry(0.2, 0.22, 0.14, 26), yellow, 0.72, 0.5, 0);
-  dial.rotation.z = -Math.PI / 2;
-  add(head, new T.CylinderGeometry(0.2, 0.22, 0.12, 26), ink, -0.71, 0.5, 0).rotation.z = Math.PI / 2;
-  // One bent aerial
-  const aerial = new T.Group();
-  aerial.position.set(-0.3, 0.98, 0);
-  const wire = new T.CatmullRomCurve3([
-    new T.Vector3(0, 0, 0),
-    new T.Vector3(-0.05, 0.16, 0),
-    new T.Vector3(-0.2, 0.22, 0),
-    new T.Vector3(-0.2, 0.36, 0),
-  ]);
-  add(aerial, new T.TubeGeometry(wire, 24, 0.028, 8), steel);
-  add(aerial, new T.SphereGeometry(0.085, 18, 14), orange, -0.2, 0.4, 0);
-  head.add(aerial);
-  // A power cord for a tail
-  const tail = new T.Group();
-  tail.position.set(0.1, 0.5, -0.3);
-  const cord = new T.CatmullRomCurve3([
-    new T.Vector3(0, 0, 0),
-    new T.Vector3(0.35, -0.12, -0.18),
-    new T.Vector3(0.72, 0.02, -0.1),
-    new T.Vector3(0.8, 0.34, -0.05),
-  ]);
-  add(tail, new T.TubeGeometry(cord, 32, 0.045, 8), ink);
-  add(tail, box(0.2, 0.2, 0.14, 0.05), yellow, 0.81, 0.42, -0.05);
-  [-1, 1].forEach((side) => add(tail, box(0.035, 0.14, 0.03, 0.01), steel, 0.81 + side * 0.05, 0.58, -0.05));
-  body.add(tail);
+  // Long bunny ears. The right one flops over halfway.
+  const lobe = (parent, length, y) => {
+    add(parent, new T.CapsuleGeometry(0.155, length, 10, 24), cream, 0, y, 0).scale.z = 0.62;
+    add(parent, new T.CapsuleGeometry(0.085, length, 8, 20), orange, 0, y, 0.055).scale.z = 0.62;
+  };
+  const tip = new T.Group();
+  const ears = [-1, 1].map((side) => {
+    const ear = new T.Group();
+    ear.position.set(side * 0.33, middle + 0.56, 0);
+    if (side < 0) lobe(ear, 0.52, 0.34);
+    else {
+      lobe(ear, 0.2, 0.2);
+      tip.position.set(0, 0.34, 0);
+      lobe(tip, 0.24, 0.16);
+      ear.add(tip);
+    }
+    // A metal ring where the ear joins
+    const ring = add(ear, new T.TorusGeometry(0.15, 0.035, 10, 28), steel, 0, 0.07, 0);
+    ring.rotation.x = Math.PI / 2;
+    ring.scale.y = 0.72;
+    head.add(ear);
+    return ear;
+  });
 
-  // The face is a little screen
+  // The face is a little screen, curved to fit the body
   const face = document.createElement('canvas');
-  face.width = 280;
+  face.width = 320;
   face.height = 200;
   const pen = face.getContext('2d');
   const picture = new T.CanvasTexture(face);
   picture.colorSpace = T.SRGBColorSpace;
   picture.anisotropy = 4;
-  add(head, new T.PlaneGeometry(1.0, 0.7), new T.MeshBasicMaterial({ map: picture, toneMapped: false }), 0, 0.52, 0.466);
+  const screen = add(
+    head,
+    new T.SphereGeometry(1, 40, 28, Math.PI / 2 - 0.88, 1.76, Math.PI * 0.29, Math.PI * 0.31),
+    new T.MeshBasicMaterial({ map: picture, transparent: true, toneMapped: false }),
+    0,
+    middle,
+    0,
+  );
+  screen.scale.set(EGG[0] * 1.02, EGG[1] * 1.02, EGG[2] * 1.02);
   let drawn = '';
-  function draw(eyes, mouth) {
-    if (drawn === eyes + mouth) return;
-    drawn = eyes + mouth;
+  function draw(eyes) {
+    if (drawn === eyes) return;
+    drawn = eyes;
+    pen.clearRect(0, 0, 320, 200);
     pen.fillStyle = '#12101c';
-    pen.fillRect(0, 0, 280, 200);
-    pen.strokeStyle = pen.fillStyle = '#5cf5ff';
-    pen.lineWidth = 15;
+    pen.beginPath();
+    pen.roundRect(4, 4, 312, 192, 92);
+    pen.fill();
+    pen.strokeStyle = pen.fillStyle = '#c4ff4d';
+    pen.lineWidth = 17;
     pen.lineCap = pen.lineJoin = 'round';
-    [82, 198].forEach((x) => {
+    [94, 226].forEach((x) => {
       pen.beginPath();
-      if (eyes === 'open') pen.roundRect(x - 17, 46, 34, 62, 17);
-      if (eyes === 'shut') pen.roundRect(x - 24, 78, 48, 12, 6);
-      if (eyes === 'open' || eyes === 'shut') pen.fill();
+      if (eyes === 'open' || eyes === 'talk') {
+        const tall = eyes === 'open' ? 46 : 33;
+        pen.ellipse(x, 100, 35, tall, 0, 0, 7);
+        pen.fill();
+        pen.fillStyle = '#12101c';
+        pen.beginPath();
+        pen.ellipse(x, 102, 17, tall - 20, 0, 0, 7);
+        pen.fill();
+        pen.fillStyle = '#c4ff4d';
+        pen.beginPath();
+        pen.arc(x + 7, 93, 6, 0, 7);
+        pen.fill();
+      }
+      if (eyes === 'shut') {
+        pen.roundRect(x - 34, 95, 68, 14, 7);
+        pen.fill();
+      }
       if (eyes === 'happy') {
-        pen.moveTo(x - 25, 94);
-        pen.quadraticCurveTo(x, 40, x + 25, 94);
+        pen.moveTo(x - 32, 118);
+        pen.quadraticCurveTo(x, 50, x + 32, 118);
         pen.stroke();
       }
       if (eyes === 'dizzy') {
-        pen.moveTo(x - 20, 58);
-        pen.lineTo(x + 20, 98);
-        pen.moveTo(x + 20, 58);
-        pen.lineTo(x - 20, 98);
+        pen.moveTo(x - 25, 76);
+        pen.lineTo(x + 25, 126);
+        pen.moveTo(x + 25, 76);
+        pen.lineTo(x - 25, 126);
         pen.stroke();
       }
     });
-    pen.lineWidth = 11;
-    pen.beginPath();
-    if (mouth === 'smile') {
-      pen.moveTo(118, 134);
-      pen.quadraticCurveTo(140, 156, 162, 134);
-      pen.stroke();
-    } else {
-      pen.ellipse(140, 143, 19, mouth === 'wide' ? 19 : 9, 0, 0, 7);
-      pen.fill();
-    }
-    // Scan lines
-    pen.fillStyle = '#12101c55';
-    for (let y = 0; y < 200; y += 8) pen.fillRect(0, y, 280, 3);
     picture.needsUpdate = true;
   }
-  draw('open', 'smile');
+  draw('open');
 
   // A soft shadow, so it stands on something
   const blob = document.createElement('canvas');
@@ -240,18 +255,20 @@ export function createGuide({ R, spot, environment, still }) {
       feet.forEach((foot, i) => {
         foot.rotation.x = air * (i ? 0.5 : -0.4);
       });
-      aerial.rotation.z = still ? 0 : Math.sin(time * 5) * 0.05 + fall * 0.03 - speed * 0.0006;
-      tail.rotation.y = still ? 0 : Math.sin(time * 2.1) * 0.22;
-      dial.rotation.x = time * (kick ? 1.6 : 0.4);
+      // Ears lag behind every jump, step and turn
+      const sway = still ? 0 : Math.sin(time * 2.3) * 0.045 - speed * 0.0007;
+      const flap = Math.max(-0.5, Math.min(0.7, -fall * 0.07));
+      ears[0].rotation.z = 0.13 + sway + flap * 0.6;
+      ears[1].rotation.z = -0.2 + sway - flap * 0.6;
+      ears[0].rotation.x = ears[1].rotation.x = -0.08 - squash * 1.2 - kick * 0.15;
+      tip.rotation.z = -1.25 + flap + sway * 2 + (mood === 'happy' && !still ? 0.7 : 0);
       shadow.scale.setScalar(Math.max(0.35, 1 - y * 0.22));
 
       blink -= dt;
       if (blink < -0.13) blink = 1.8 + Math.random() * 3;
       const talking = mood === 'talk' && !still;
-      draw(
-        mood === 'dizzy' ? 'dizzy' : mood === 'happy' ? 'happy' : blink < 0 && !still ? 'shut' : 'open',
-        mood === 'dizzy' ? 'wide' : talking ? (Math.floor(time * 9) % 2 ? 'wide' : 'small') : 'smile',
-      );
+      const eyes = talking && Math.floor(time * 8) % 2 ? 'talk' : blink < 0 && !still ? 'shut' : 'open';
+      draw(mood === 'dizzy' || mood === 'happy' ? mood : eyes);
 
       // Draw into a patch around the button, with headroom for jumps
       const unit = r.height / TALL;
@@ -261,9 +278,9 @@ export function createGuide({ R, spot, environment, still }) {
       cam.aspect = w / h;
       const view = h / unit;
       const far = view / (2 * Math.tan((8 * Math.PI) / 180));
-      const middle = (h / 2 - base) / unit;
-      cam.position.set(0, middle, far);
-      cam.lookAt(0, middle, 0);
+      const centre = (h / 2 - base) / unit;
+      cam.position.set(0, centre, far);
+      cam.lookAt(0, centre, 0);
       cam.updateProjectionMatrix();
       R.setViewport(cx - w / 2, F - r.bottom - base, w, h);
       R.clearDepth();

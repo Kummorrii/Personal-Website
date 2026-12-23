@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-// The first thing a new visitor sees: a computer in a dark room lights up with the home page
+// The first thing a visitor sees: a computer in a dark room lights up with the home page
 // on it, and the camera moves straight in until that screen is their own. The city is the real
 // one, and the page's buttons are the real ones too, scaled to sit on the monitor.
 const ON = 0.5; // The screen lights up

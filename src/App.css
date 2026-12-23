@@ -1048,7 +1048,7 @@ h1:focus {
   }
 }
 
-/* First visit: the page starts out on a computer screen in the 3D scene (world/intro.js), which
+/* On loading, the page starts out on a computer screen in the 3D scene (world/intro.js), which
    scales .ui to match and zooms in until it fills the window */
 .cover {
   position: fixed;

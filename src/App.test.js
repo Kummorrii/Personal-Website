@@ -26,7 +26,6 @@ const start = async (hash = '') => {
 const dock = (name) => screen.getAllByRole('button', { name }).find((el) => el.closest('.dock'));
 
 beforeEach(() => {
-  localStorage.setItem('glenn-seen', '1');
   still = false;
   window.matchMedia = () => ({ matches: still });
   world = {
@@ -158,7 +157,7 @@ test('every page has a working address and arrows that lead somewhere', () => {
   expect(pageFromHash('#nope')).toBe(0);
 });
 
-test('the opening shot plays for a first visit to the home page only', async () => {
+test('the opening shot plays every time the home page loads, but not on links to a single page', async () => {
   const options = () => createWorld.mock.calls[createWorld.mock.calls.length - 1][0];
   const app = () => document.querySelector('.app');
   localStorage.clear();
@@ -175,11 +174,10 @@ test('the opening shot plays for a first visit to the home page only', async () 
   unmount();
 
   const second = await start();
-  expect(options().intro).toBe(false);
-  expect(app()).not.toHaveClass('booting');
+  expect(options().intro).toBe(true);
+  expect(app()).toHaveClass('booting');
   second.unmount();
 
-  localStorage.clear();
   await start('#cosima');
   expect(options().intro).toBe(false);
 });
@@ -217,6 +215,8 @@ test('the robot guide says hello once, then answers taps', async () => {
   window.history.replaceState(null, '', '/');
   render(<App />);
   const bubble = document.querySelector('.bubble');
+  act(() => jest.advanceTimersByTime(5000)); // The intro comes first
+  expect(bubble).toBeEmptyDOMElement();
   act(() => jest.advanceTimersByTime(1500));
   expect(bubble).toHaveTextContent('Tap a glowing circle');
   act(() => jest.advanceTimersByTime(7000));

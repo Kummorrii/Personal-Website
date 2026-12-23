@@ -17,18 +17,9 @@ const kindOf = (page) => pages[page].kind;
 const hasTv = (page) => kindOf(page) === 'tv' && !pages[page].profile;
 const isTvKind = (kind) => kind === 'room' || kind === 'tv';
 const TURNS = 5; // Turns of a TV's knob to reach the hidden channel
-const SEEN = 'glenn-seen';
 const prefersStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-// The opening shot is for a first visit to the home page. Add ?intro to the address to see it again.
-const wantsIntro = () => {
-  if (prefersStill() || pageFromHash(window.location.hash) !== 0) return false;
-  if (new URLSearchParams(window.location.search).has('intro')) return true;
-  try {
-    return !localStorage.getItem(SEEN);
-  } catch {
-    return true;
-  }
-};
+// The opening shot plays whenever the home page loads. Links to a single page go straight there.
+const wantsIntro = () => !prefersStill() && pageFromHash(window.location.hash) === 0;
 const LOAD_LIMIT = 5000; // Don't keep anyone waiting for the intro
 
 const Arrow = ({ to, direction, onClick }) =>
@@ -95,13 +86,6 @@ export default function App() {
   bootRef.current = boot;
   useEffect(() => {
     if (!boot) return undefined;
-    if (boot === 'entering') {
-      try {
-        localStorage.setItem(SEEN, '1');
-      } catch {
-        /* it will play again next time */
-      }
-    }
     const skip = () => world.current?.skipIntro();
     const limit = { loading: LOAD_LIMIT, playing: 9000, entering: 1500 }[boot];
     const timer = setTimeout(() => {

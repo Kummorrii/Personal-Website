@@ -2,6 +2,8 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { HOLLOWS, ROOM, TVS, pages, tvPhotos } from '../content';
+import { drawChannel } from './channel';
+import { diveShader, glitchShader } from './dives';
 
 const small = () => window.innerWidth <= 820;
 const roomTextTop = () => document.querySelector('.copy.home')?.offsetTop ?? window.innerHeight * 0.75;
@@ -13,7 +15,10 @@ const roomTextTop = () => document.querySelector('.copy.home')?.offsetTop ?? win
 //   setStrip(px)     keep a strip above the dock clear on phones
 //   dive(page, done) fly the camera into a hollow, then call done()
 //   hover(index)     light up a hollow, or -1 for none
-export function createWorld({ host, tag, plates, page, still, onPick, onHover, onFail }) {
+//   turn(hint)       turn the open TV's knob and show a hint beside the pointer
+//   channel(state)   show the hidden channel ({ pull: page or null }), or null for normal TV
+// beat() gives the music's position in beats, or null when it isn't playing.
+export function createWorld({ host, tag, plates, page, still, onPick, onHover, onTurn, beat, onFail }) {
   const canvas = document.createElement('canvas'),
     stop = new AbortController(),
     { signal } = stop;
@@ -278,13 +283,18 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
     gl.position.z += 0.006;
     B.add(gl);
     // Controls
+    const knobs = [];
     const knob = (x, Y, q) => {
+      const K = new T.Group();
+      K.position.set(x, Y, z);
+      B.add(K);
+      knobs.push(K);
       const g = new T.CylinderGeometry(q * 0.86, q, 0.16, 28);
       g.rotateX(Math.PI / 2);
-      mesh(g, black, x, Y, z + 0.08, B);
+      mesh(g, black, 0, 0, 0.08, K);
       const e = new T.TorusGeometry(q * 1.04, 0.018, 8, 30);
       mesh(e, chrome, x, Y, z + 0.015, B);
-      const l = mesh(new T.BoxGeometry(0.025, q * 0.8, 0.02), chrome, x, Y + q * 0.35, z + 0.165, B);
+      const l = mesh(new T.BoxGeometry(0.025, q * 0.8, 0.02), chrome, 0, q * 0.35, 0.165, K);
       l.castShadow = false;
     };
     const led = new T.MeshBasicMaterial({ color: '#ff3b20' });
@@ -331,6 +341,8 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
       h,
       d,
       gl,
+      knobs,
+      spin: 0,
       si: 0,
       next: 5 + i,
       p: new T.Vector3(),
@@ -541,6 +553,7 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
     Hv: { value: ph },
     t: { value: 0 },
     en: { value: 0 },
+    bt: { value: new T.Vector2() }, // Kick on odd and even beats, 1 fading to 0
     m: { value: new T.Vector3(0, 0, 0) },
   };
   (() => {
@@ -559,13 +572,13 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
     const m = new T.ShaderMaterial({
       uniforms: hu,
       toneMapped: false,
-      vertexShader: `attribute vec3 ip;uniform vec4 P[4];uniform float t,en,Hv[4];uniform vec3 m;varying vec3 w,n;varying float hh;
+      vertexShader: `attribute vec3 ip;uniform vec4 P[4];uniform float t,en,Hv[4];uniform vec3 m;uniform vec2 bt;varying vec3 w,n;varying float hh;
  void main(){vec2 c=ip.xy;float R=ip.z,h=.12+R*.42;for(int i=0;i<4;i++){float r=P[i].w,d=distance(c,vec2(P[i].x,P[i].z))/r;float f=mix(1.,.13,smoothstep(-.62,-.12,(c.y-P[i].z)/r));h+=exp(-pow((d-1.22)*2.3,2.))*(.35+R*R*2.3)*r*.62*f*(1.+Hv[i]*.35*sin(t*5.+R*20.));h*=mix(1.,.45,smoothstep(.95,.5,d)*step(P[i].z,c.y));}
- float q=distance(c,m.xy);h+=m.z*exp(-q*q*.16)*(.55+.5*sin(q*2.6-t*5.));h+=.05*sin(t*1.1+R*30.);
+ float q=distance(c,m.xy);h+=m.z*exp(-q*q*.16)*(.55+.5*sin(q*2.6-t*5.));h+=.05*sin(t*1.1+R*30.);h*=1.+.42*mix(bt.x,bt.y,step(.5,fract(R*17.)));
  float o=length(c)*.045;h*=smoothstep(o,o+.35,en*1.6);
  vec3 p=vec3(c.x+position.x*.42,(position.y+.5)*max(h,.01),c.y+position.z*.42);w=p;n=normal;hh=(position.y+.5);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-      fragmentShader: `uniform vec4 P[4];uniform vec3 C[4],m;uniform float Hv[4],en;varying vec3 w,n;varying float hh;
- void main(){vec3 k=n.y>.5?vec3(.175,.150,.345):abs(n.x)>.5?vec3(.055,.042,.130):vec3(.082,.064,.180);k*=.45+.55*hh;for(int i=0;i<4;i++){vec3 d=w-P[i].xyz;float s=length(d)/P[i].w;float e=exp(-max(s-.82,0.)*3.1);float a=max(0.,dot(n,-normalize(d)))*.75+.32;k+=C[i]*e*a*(.72+.6*Hv[i])*en;}
+      fragmentShader: `uniform vec4 P[4];uniform vec3 C[4],m;uniform float Hv[4],en;uniform vec2 bt;varying vec3 w,n;varying float hh;
+ void main(){vec3 k=n.y>.5?vec3(.175,.150,.345):abs(n.x)>.5?vec3(.055,.042,.130):vec3(.082,.064,.180);k*=.45+.55*hh;for(int i=0;i<4;i++){vec3 d=w-P[i].xyz;float s=length(d)/P[i].w;float e=exp(-max(s-.82,0.)*3.1);float a=max(0.,dot(n,-normalize(d)))*.75+.32;k+=C[i]*e*a*(.72+.6*Hv[i]+.3*(bt.x+bt.y))*en;}
  k+=vec3(.16,.13,.3)*m.z*exp(-dot(w.xz-m.xy,w.xz-m.xy)*.22)*(n.y>.5?1.:.3);
  float f=smoothstep(8.,17.,length(w.xz*vec2(.85,1.)));gl_FragColor=vec4(mix(k,vec3(.032,.024,.09),f),1.);}`,
     });
@@ -581,6 +594,7 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
       tar: { value: 1 },
       col: { value: pc[i] },
       t: hu.t,
+      bt: hu.bt,
       hv: { value: 0 },
       spin: { value: i ? 0 : 1 },
       night: { value: i === 1 ? 1 : 0 },
@@ -597,14 +611,14 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
         blendSrc: T.OneFactor,
         blendDst: T.OneMinusSrcAlphaFactor,
         vertexShader: vs,
-        fragmentShader: `varying vec2 v;uniform sampler2D tex;uniform vec4 crop;uniform vec3 col;uniform float tar,t,hv,spin,op,night;
+        fragmentShader: `varying vec2 v;uniform sampler2D tex;uniform vec4 crop;uniform vec3 col;uniform float tar,t,hv,spin,op,night;uniform vec2 bt;
  void main(){vec2 c=(v-.5)*3.2;float r=length(c),an=atan(c.y,c.x);r+=.006*sin(an*9.+t*3.)*(1.+2.*hv);
  vec2 q=c*.5*(.92-.12*hv)*(1.-.10*(1.-r*r));if(spin>.5){float a=-t*.16;q.y/=.62;q=mat2(cos(a),-sin(a),sin(a),cos(a))*q;q.y*=.62;q*=.86;}else q+=vec2(sin(t*.4),cos(t*.33))*.012;
  float ca=crop.z*tar/crop.w;q*=ca>1.?vec2(1./ca,1.):vec2(1.,ca);q=clamp(q+.5,.004,.996);
  vec3 k=texture2D(tex,vec2(crop.x+q.x*crop.z,1.-crop.y-crop.w+q.y*crop.w)).rgb;
  if(night>.5)k=pow(clamp(1.-k,0.,1.),vec3(1.15))*2.3*mix(vec3(1.),col,.72);
  k*=mix(.72,1.12,hv)*(1.-.55*smoothstep(.45,1.,r));k+=col*(.10+.5*pow(clamp(r,0.,1.),7.))+col*.28*smoothstep(.1,-1.,c.y);
- float e=abs(r-1.),fl=.88+.12*sin(an*3.-t*2.2);vec3 cb=mix(col,vec3(.55,.78,1.),smoothstep(.3,-1.,c.y)*.6);vec3 rim=mix(cb,vec3(1.),.62)*exp(-e*34.)*1.5*fl+cb*exp(-e*6.)*(.78+.45*hv)*fl;
+ float e=abs(r-1.),fl=.88+.12*sin(an*3.-t*2.2);vec3 cb=mix(col,vec3(.55,.78,1.),smoothstep(.3,-1.,c.y)*.6);float bb=bt.x+bt.y;vec3 rim=mix(cb,vec3(1.),.62)*exp(-e*(34.-9.*bb))*1.5*fl+cb*exp(-e*6.)*(.78+.45*hv+.55*bb)*fl;
  float in_=1.-smoothstep(.985,1.,r);float ed=1.-smoothstep(1.15,1.6,r);gl_FragColor=vec4((k*in_+rim*ed)*op,in_*op);}`,
       }),
     );
@@ -626,6 +640,48 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
   fuzz.frustumCulled = false;
   fuzz.renderOrder = 999;
   HS.add(fuzz);
+  // Themed effects on the way into a project
+  const du = {
+    k: { value: 0 },
+    T: { value: 0 },
+    ar: { value: 1 },
+    which: { value: 0 },
+    at: { value: new T.Vector2() },
+    col: { value: pc[0] },
+  };
+  const themed = new T.ShaderMaterial({
+    uniforms: du,
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+    blending: T.CustomBlending,
+    blendSrc: T.OneFactor,
+    blendDst: T.OneMinusSrcAlphaFactor,
+    vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: diveShader,
+  });
+  const themes = [new T.Mesh(new T.PlaneGeometry(2, 2), themed), new T.Mesh(new T.PlaneGeometry(2, 2), themed)];
+  themes.forEach((o) => {
+    o.frustumCulled = false;
+    o.renderOrder = 998;
+    o.visible = false;
+  });
+  HS.add(themes[0]);
+  let diving = false; // From the start of a dive until its effect has faded
+  function themeStep(dt) {
+    if (trans) du.k.value = Math.min(1, dive * 2.2);
+    else if (diving) du.k.value *= Math.exp(-dt * 4.5);
+    if (!trans && (du.k.value < 0.02 || kind() !== 'hollow')) diving = false;
+    themes.forEach((o) => {
+      o.visible = diving;
+    });
+    if (!diving) return;
+    du.T.value += dt;
+    du.ar.value = W / H;
+    if (trans) du.at.value.set(((portals[diveI].x / W) * 2 - 1) * du.ar.value, 1 - (portals[diveI].y / H) * 2);
+    else du.at.value.lerp(bu.sh.value, 1 - Math.exp(-dt * 8));
+  }
   const hr = new T.Raycaster(),
     gp = new T.Plane(new T.Vector3(0, 1, 0), -0.4),
     gv = new T.Vector3(),
@@ -682,7 +738,7 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
       pv[i].set(a[0], cy, a[1], r * Math.max(0.05, p.s));
       p.o.position.set(a[0], cy, a[1]);
       p.o.quaternion.copy(hc.quaternion);
-      p.o.scale.setScalar(r * p.s * (1 + ph[i] * 0.045) + 0.001);
+      p.o.scale.setScalar(r * p.s * (1 + ph[i] * 0.045 + (hu.bt.value.x + hu.bt.value.y) * 0.035) + 0.001);
       p.o.renderOrder = 10 + Math.round(a[1] * 10 + 100);
       p.u.hv.value = ph[i];
       p.u.op.value = Math.min(1, p.s * 1.3);
@@ -780,6 +836,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
   IF.frustumCulled = false;
   IF.renderOrder = 999;
   IS.add(IF);
+  IS.add(themes[1]);
   const deep = [{ z: 1.25, spin: 1 }, { z: 1.45, night: 1 }, { z: 0.8 }, { z: 1.18 }];
   function inStep(dt) {
     const e = (r) => 1 - Math.exp(-dt * r);
@@ -830,6 +887,63 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
   );
   pq.frustumCulled = false;
   PS.add(pq);
+  // Changing page jolts the whole picture for a moment, like changing channel
+  const GS = new T.Scene(),
+    gu = { tex: { value: null }, g: { value: 0 }, n: { value: 0 }, t: hu.t, ar: { value: 1 } };
+  const jolt = new T.Mesh(
+    new T.PlaneGeometry(2, 2),
+    new T.ShaderMaterial({
+      uniforms: gu,
+      depthTest: false,
+      depthWrite: false,
+      blending: T.NoBlending,
+      toneMapped: false,
+      vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader: glitchShader,
+    }),
+  );
+  jolt.frustumCulled = false;
+  GS.add(jolt);
+  const drawn = new T.Vector2();
+  let lastJolt = -9;
+  function glitch() {
+    if (still) return;
+    // Skipping quickly through pages must not turn into a strobe
+    gu.n.value = time - lastJolt > 0.6 ? 1 : 0;
+    lastJolt = time;
+    gu.g.value = 1;
+  }
+  function glitchStep(dt) {
+    if (gu.g.value <= 0) return;
+    gu.g.value = Math.max(0, gu.g.value - dt / 0.38);
+    R.getDrawingBufferSize(drawn);
+    const old = gu.tex.value;
+    if (!old || old.image.width !== drawn.x || old.image.height !== drawn.y) {
+      old?.dispose();
+      gu.tex.value = new T.FramebufferTexture(drawn.x, drawn.y);
+    }
+    gu.ar.value = W / F;
+    R.copyFramebufferToTexture(gu.tex.value);
+    R.render(GS, hc);
+  }
+  // ---------- Hidden channel ----------
+  let secret = null,
+    hintUntil = 0;
+  const secretSlide = scr('#120b3a', () => {});
+  function secretStep() {
+    const now = performance.now(); // The real clock, to stay in step with the text beside it
+    const i = HOLLOWS.indexOf(secret.pull),
+      s = pi[i],
+      image = s?.tex.image;
+    drawChannel(secretSlide.tex.image.getContext('2d'), {
+      time: still ? 1 : (now - secret.start) / 1000,
+      since: secret.pulledAt === null ? null : (now - secret.pulledAt) / 1000,
+      picture: image?.getContext || image?.complete ? { image, crop: s.crop } : null,
+      name: pages[secret.pull]?.name,
+      color: hue[i],
+    });
+    secretSlide.tex.needsUpdate = true;
+  }
   // ---------- Layout ----------
   const big = {
     deck: [1.55, 0, 0],
@@ -901,7 +1015,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     } else {
       UT = m ? W / 20 : full * 0.41;
       const cx = m ? 0 : 1.75,
-        X = m ? W * 0.225 : W - UT * 6.1 - 34;
+        X = m ? W * 0.46 : W - UT * 6.1 - 34;
       vxT = W / 2 + cx * UT - X + (k === 'hollow' ? (m ? 1 : -1) * W * 0.5 : 0);
       flT = dockH() + (m ? 6 : 8);
     }
@@ -949,6 +1063,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     }
     return -1;
   };
+  const onOpenTv = (e) => kind() === 'tv' && pick(e) === TVS.indexOf(page);
   const ALL = 9;
   let lastHit = -1;
   canvas.addEventListener(
@@ -967,7 +1082,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
         });
         tag.textContent = hov < 0 ? '' : pages[n].name;
       }
-      canvas.style.cursor = n < 0 ? '' : 'pointer';
+      canvas.style.cursor = n >= 0 || onOpenTv(e) ? 'pointer' : '';
     },
     { signal },
   );
@@ -993,6 +1108,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     (e) => {
       const n = hit(e);
       if (n >= 0) onPick(n);
+      else if (onOpenTv(e)) onTurn();
     },
     { signal },
   );
@@ -1021,7 +1137,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     par.x += ((still ? 0 : mxy[0] / W - 0.5) - par.x) * e(4);
     par.y += ((still ? 0 : mxy[1] / H - 0.5) - par.y) * e(4);
     if (trans) {
-      dive = Math.min(1, dive + dt / 0.6);
+      dive = Math.min(1, dive + dt / 0.75);
       if (dive >= 1) {
         const a = trans;
         trans = null;
@@ -1029,6 +1145,12 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
         a.done();
       }
     } else if (dive > 0) dive = kind() === 'city' ? Math.max(0, dive - dt / 0.75) : 0;
+    themeStep(dt);
+    // A quick kick on every beat of the music, strongest on the first of the bar
+    const b = still ? null : beat(),
+      kick = b === null ? 0 : Math.min(1, (b % 1) * 14) * Math.exp(-(b % 1) * 4.6) * (Math.floor(b) % 4 ? 0.8 : 1.15),
+      even = b !== null && Math.floor(b) % 2;
+    hu.bt.value.set(even ? 0 : kick, even ? kick : 0);
     const hT = tvk ? 1 : 0;
     hole += Math.sign(hT - hole) * Math.min(Math.abs(hT - hole), still ? 1 : dt / 0.6);
     const j = still ? 1 : e(tvk ? 7 : 6);
@@ -1052,9 +1174,14 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
       R.clearDepth();
     }
     const g = tag;
-    g.style.opacity = hov >= 0 ? 1 : 0;
+    g.style.opacity = hov >= 0 || time < hintUntil ? 1 : 0;
     g.style.transform = `translate(${Math.min(mxy[0] + 16, W - g.offsetWidth - 12)}px,${mxy[1] - 46}px) skewX(-12deg)`;
-    if (kd === 'hollow' && Math.abs(vx - vxT) < W * 0.05 && hole === 0) return;
+    if (kd === 'hollow' && Math.abs(vx - vxT) < W * 0.05 && hole === 0) {
+      glitchStep(dt);
+      return;
+    }
+    if (tvk) hu.t.value += still ? 0 : dt;
+    if (secret) secretStep();
     for (const o of tvs) {
       const i = tvs.indexOf(o);
       if (still) {
@@ -1076,7 +1203,11 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
       if (o.u.stat.value < 0.004) o.u.stat.value = 0;
       o.u.lit.value = 1 + 0.16 * o.hov;
       const n = slides[i].length;
-      if (n > 1 && !still && time > o.next) {
+      o.knobs.forEach((k, q) => {
+        if (!q) k.rotation.z += (o.spin - k.rotation.z) * (still ? 1 : e(14));
+      });
+      if (secret && i === TVS.indexOf(page)) o.cur = secretSlide;
+      else if (n > 1 && !still && time > o.next) {
         o.next = time + (i === 3 ? 2.4 : 5);
         show(o, (o.si + 1) % n);
         o.u.stat.value = 0.8;
@@ -1103,6 +1234,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     cam.lookAt(0, cy - par.y * 0.25, 0);
     cam.setViewOffset(W, H, vx, H / 2 + cy * U - (H - fl), W, F);
     R.render(S, cam);
+    glitchStep(dt);
   }
   R.autoClear = false;
   host.append(canvas);
@@ -1134,11 +1266,13 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
         rush = 1;
         fz.value = 0.3;
       } else if (from === 'hollow') {
-        fz.value = still ? 0 : 1;
+        fz.value = 0; // The jolt covers it
         rush = still ? 0 : 0.5;
       } else rush = still ? 0 : 0.6;
     }
     if (still) hole = inTvs(to) ? 1 : 0;
+    if (!flown) glitch();
+    hintUntil = 0;
     pose();
     if (to === 'tv') tvs[TVS.indexOf(page)].u.stat.value = 1;
   }
@@ -1146,6 +1280,10 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     trans = { done };
     diveI = HOLLOWS.indexOf(next);
     dive = 0.001;
+    diving = true;
+    du.T.value = 0;
+    du.which.value = diveI;
+    du.col.value = pc[diveI];
     hov = -1;
     pose();
   }
@@ -1153,7 +1291,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
   hole = inTvs(kind()) ? 1 : 0;
   size();
   hu.en.value = still ? 1 : 0;
-  fuzz.material.uniforms.a.value = still || page ? 0 : 0.9;
+  fuzz.material.uniforms.a.value = 0;
   if (still)
     portals.forEach((p) => {
       p.s = 1;
@@ -1197,13 +1335,32 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     hover(i) {
       hh = i;
     },
+    turn(hint) {
+      const o = tvs[TVS.indexOf(page)];
+      if (!o) return;
+      o.spin -= Math.PI / 3;
+      o.u.stat.value = Math.max(0.6, o.u.stat.value);
+      tag.textContent = hint;
+      hintUntil = hint ? time + 1.6 : 0;
+    },
+    channel(state) {
+      const o = tvs[TVS.indexOf(page)],
+        was = secret;
+      secret = state && {
+        start: was?.start ?? performance.now(),
+        pulledAt: state.pull === null ? null : performance.now(),
+        pull: state.pull,
+      };
+      if (!secret) tvs.forEach((x) => show(x, x.si));
+      if (o && !still && (!was || !secret)) o.u.stat.value = 0.9;
+    },
     dispose() {
       if (gone) return;
       gone = true;
       cancelAnimationFrame(frame);
       stop.abort();
       const seen = new Set();
-      [S, HS, IS, PS].forEach((s) =>
+      [S, HS, IS, PS, GS].forEach((s) =>
         s.traverse((o) => {
           o.geometry?.dispose();
           [o.material].flat().forEach((m) => {
@@ -1216,8 +1373,9 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
       );
       slides
         .flat()
-        .concat(pi)
+        .concat(pi, secretSlide)
         .forEach((s) => s.tex.dispose());
+      gu.tex.value?.dispose();
       S.environment?.dispose();
       R.dispose();
       canvas.remove();

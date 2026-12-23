@@ -215,7 +215,10 @@ export function neighbour(page, direction) {
   return group[(group.indexOf(page) + direction + group.length) % group.length];
 }
 
-// Background music: official uploads on the artist's own YouTube channel ("Sān-Z - Topic")
+// The site's own music
+export const theme = { name: 'Block City', by: 'Made for this site', cover: img('cover.svg') };
+
+// A song to play on request: official uploads on the artist's own YouTube channel ("Sān-Z - Topic")
 export const songs = [
   { name: '60% Daily: Freedom', artist: 'Sān-Z, ZZZ OST', video: 'b65t8gwbZcQ' },
   { name: '60% Daily', artist: 'Sān-Z, ZZZ OST', video: 'fg9RT-sCwJA' },

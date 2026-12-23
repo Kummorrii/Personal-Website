@@ -1,11 +1,11 @@
 import manifest from './manifest.json';
 
-// Sound effects, plus the site's own soundtrack as a backup for when YouTube is unavailable
-// (see NowPlaying). Nothing downloads or plays until the visitor turns sound on.
+// The site's own music and sound effects. Nothing downloads or plays until the visitor turns sound on.
 // The three tracks are the same song at the same tempo, so they can swap places mid-bar.
 const TRACKS = { city: 'city', hollow: 'hollow', room: 'room', tv: 'room' };
+const BEATS = 64; // In one loop
 const MUSIC_VOLUME = 0.42;
-const EFFECTS_VOLUME = 0.55;
+const EFFECTS_VOLUME = 0.4;
 const STORAGE_KEY = 'glenn-sound';
 const file = (name) => `${process.env.PUBLIC_URL}/audio/${name}.mp3`;
 
@@ -29,7 +29,7 @@ export function createSound() {
   let startedAt = 0;
   let lastTick = 0;
   let disposed = false;
-  let needMusic = false; // Only when the YouTube music can't play
+  let held = false; // Paused while 60% Daily plays
   let onWake;
   const players = {};
 
@@ -76,9 +76,9 @@ export function createSound() {
   }
 
   const addMusic = async () => {
-    if (!needMusic) return;
+    if (held) return;
     await addTrack(track);
-    ['city', 'hollow', 'room'].forEach((name) => on && !disposed && needMusic && addTrack(name));
+    ['city', 'hollow', 'room'].forEach((name) => on && !disposed && !held && addTrack(name));
   };
 
   async function addEffects() {
@@ -101,7 +101,7 @@ export function createSound() {
     limiter.threshold.value = -8;
     limiter.ratio.value = 8;
     music = ctx.createGain();
-    music.gain.value = needMusic ? MUSIC_VOLUME : 0;
+    music.gain.value = held ? 0 : MUSIC_VOLUME;
     muffle = ctx.createBiquadFilter();
     muffle.type = 'lowpass';
     muffle.frequency.value = 18000;
@@ -187,15 +187,20 @@ export function createSound() {
     play,
     scene(kind) {
       track = TRACKS[kind];
-      if (!ctx || !on || !needMusic) return;
+      if (!ctx || !on || held) return;
       addTrack(track);
       mix();
     },
-    backup(next) {
-      needMusic = next;
+    hold(next) {
+      held = next;
       if (!ctx) return;
-      fade(music.gain, needMusic ? MUSIC_VOLUME : 0, needMusic ? 1.2 : 0.2);
+      fade(music.gain, held ? 0 : MUSIC_VOLUME, held ? 0.25 : 1.2);
       if (on) addMusic();
+    },
+    // How many beats into the music we are, or null when it isn't playing
+    beat() {
+      if (!ctx || !on || held || !startedAt || ctx.state !== 'running') return null;
+      return Math.max(0, ((ctx.currentTime - startedAt - (ctx.outputLatency || 0)) * BEATS) / manifest.loop);
     },
     // Muffle the music while falling into a hollow, then open it up on landing
     dive() {
@@ -204,9 +209,9 @@ export function createSound() {
       const now = ctx.currentTime;
       muffle.frequency.cancelScheduledValues(now);
       muffle.frequency.setValueAtTime(9000, now);
-      muffle.frequency.exponentialRampToValueAtTime(260, now + 0.55);
-      muffle.frequency.setValueAtTime(260, now + 0.6);
-      muffle.frequency.exponentialRampToValueAtTime(18000, now + 0.95);
+      muffle.frequency.exponentialRampToValueAtTime(260, now + 0.7);
+      muffle.frequency.setValueAtTime(260, now + 0.75);
+      muffle.frequency.exponentialRampToValueAtTime(18000, now + 1.15);
     },
     dispose() {
       disposed = true;

@@ -308,36 +308,7 @@ const reese = (m, len) => {
     return [(q + Math.tanh(a.run(w, c, 1.6).lp * 1.3) * 0.42) * e, (q + Math.tanh(b.run(v, c * 1.07, 1.6).lp * 1.3) * 0.42) * e];
   };
 };
-const wobble = (m, len, rate) => {
-  const f = hz(m),
-    a = new SVF();
-  let p = 0;
-  return (t) => {
-    p += f / SR;
-    const l = 0.5 - 0.5 * Math.cos(TAU * rate * t),
-      s = saw(p, f / SR) + (Math.sin(p * TAU * 2 + 2 * Math.sin(p * TAU)) > 0 ? 0.6 : -0.6);
-    return Math.tanh(a.run(s, 160 + 2300 * l * l, 3.2).lp * 1.5) * env(t, 0.005, len, 0.03);
-  };
-};
 
-// Talking dubstep bass: a distorted saw pushed through moving vowel filters
-const growl = (m, len, rate, v1 = 'o', v2 = 'a') => {
-  const f = hz(m),
-    F = [0, 1, 2].map(() => new SVF()),
-    low = new SVF();
-  let p = 0;
-  return (t) => {
-    p += f / SR;
-    const l = 0.5 - 0.5 * Math.cos(TAU * rate * t),
-      s = Math.tanh((saw(p, f / SR) + 0.8 * Math.sin(TAU * p * 2 + 3 * l * Math.sin(TAU * p * 3))) * 2.2);
-    const v = [0, 1, 2].reduce((sum, i) => sum + F[i].run(s, VOWEL[v1][i] * (1 - l) + VOWEL[v2][i] * l, 5).bp * [1, 0.8, 0.45][i], 0);
-    return (
-      (Math.tanh((v * 1.5 + low.run(s, 260, 0.8).lp * 0.5) * 1.8) * 0.6 + Math.sin(TAU * p) * 0.4) *
-      env(t, 0.004, len, 0.03) *
-      (0.35 + 0.65 * l)
-    );
-  };
-};
 // Slap bass: round notes, plus a bright "pop" for the octave jumps
 const slap = (m, len, pop) => {
   const f = hz(m),
@@ -374,10 +345,6 @@ const brass = (m, len) => {
       a.run(saw(p, f / SR) + saw(q, f / SR), 500 + 3200 * Math.min(1, t * 22) * Math.exp(-t * 7), 0.9).lp * env(t, 0.012, len, 0.05) * 0.5
     );
   };
-};
-const riser = (len) => {
-  const f = new SVF();
-  return (t) => f.run(noise(), 300 * 26 ** (t / len), 1.6).bp * (t / len) ** 2;
 };
 
 // ---------- The tune ----------
@@ -423,79 +390,6 @@ const duckFrom = (hits, depth, rel) => {
   return d;
 };
 
-function city() {
-  // Quest screen: half-time trap with a dark, wide sky
-  const dr = new Track(),
-    ba = new Track(),
-    mu = new Track(),
-    be = new Track(),
-    vo = new Track(),
-    kicks = [];
-  SONG.forEach(([root, notes], b) => {
-    const p = b % 4,
-      late = b >= 8;
-    (p === 3 ? [0, 7, 10, 13] : p === 1 ? [0, 3, 10] : [0, 6, 10]).forEach((s) => {
-      kicks.push(at(b, s));
-      dr.put(at(b, s), 0.6, drum.kick(0.36), 0.8);
-    });
-    dr.put(at(b, 8), 0.4, drum.snare(0.2, 180), 0.5);
-    dr.put(at(b, 8), 0.4, drum.clap(), 0.3, 0.1);
-    for (let s = 0; s < 16; s++) {
-      const roll = (p === 1 && s === 14) || (p === 3 && s >= 12) || (late && s === 6);
-      const n = roll ? 3 : s % 2 ? (rnd() < 0.3 ? 1 : 0) : 1;
-      for (let k = 0; k < n; k++)
-        dr.put(
-          at(b, s + k / 3) + hum(),
-          0.12,
-          drum.hat(roll ? 80 : 55),
-          (s % 4 ? 0.1 : 0.15) * (roll ? 0.7 + k * 0.15 : 1),
-          0.25 - k * 0.2,
-        );
-    }
-    if (p % 2) dr.put(at(b, 4), 0.4, drum.hat(11), 0.075, -0.3);
-    ba.put(at(b, 0), 1.2, sub(root, STEP * 5.4), 0.62);
-    ba.put(at(b, 6), 0.8, sub(root, STEP * 3.4), 0.5);
-    ba.put(at(b, 10), 1.1, sub(p === 3 ? root + 7 : root, STEP * 4.6, p === 3 ? root : undefined), 0.55);
-    notes.forEach((n, i) => mu.put(at(b, 0), 16 * STEP + 0.7, pad(n, 16 * STEP - 0.1, late ? 1250 : 820), 0.11, (i - 1.5) * 0.35));
-    const arp = [0, 2, 1, 3, 2, 3];
-    for (let s = 0; s < 16; s += 1)
-      if ([0, 3, 6, 8, 11, 14].includes(s))
-        be.put(at(b, s), 1.1, bell(notes[arp[(s + b) % 6]] + 12 + (s === 14 ? 12 : 0)), 0.14 + (s === 0 ? 0.04 : 0), ((s % 5) - 2) * 0.28);
-    if (b === 7 || b === 15) {
-      ba.put(at(b, 12), STEP * 2, wobble(root + 12, STEP * 1.8, 1 / (STEP * 1)), 0.2);
-      ba.put(at(b, 14), STEP * 2, wobble(root + 12, STEP * 1.7, 2 / STEP), 0.2);
-    } else if (p === 3 || (late && p === 1)) {
-      ba.put(at(b, 13), STEP * 1.5, growl(root + 12, STEP * 1.3, 1 / STEP / 1.5, 'o', 'i'), 0.3);
-      ba.put(at(b, 14.5), STEP * 1.5, growl(root + 12, STEP * 1.2, 2 / STEP, 'e', 'a'), 0.26);
-    }
-  });
-  HOOK.forEach(([b, s, m, l]) =>
-    [0, 4, 12].forEach((o) =>
-      vo.put(
-        at(b + o, s),
-        l * STEP + 0.1,
-        chop(m - 12, l * STEP * 0.85, l > 3 ? 'a' : 'o', l > 3 ? 'o' : 'a'),
-        o ? 0.24 : 0.15,
-        o === 4 ? -0.15 : 0.15,
-      ),
-    ),
-  );
-  const d = duckFrom(kicks, 0.55, 0.24),
-    m = new Track();
-  return m
-    .add(dr.drive(1.15))
-    .add(ba, 0.95)
-    .add(mu, 1, d)
-    .add(be, 0.9, d)
-    .add(vo, 0.9)
-    .add(be.echo(STEP * 3, 0.45), 0.55)
-    .add(vo.echo(STEP * 3, 0.4, 1800), 0.5)
-    .add(mu.reverb(0.88), 0.8, d)
-    .add(be.reverb(0.9), 0.9)
-    .add(dr.reverb(0.72, 0.5), 0.22)
-    .add(vo.reverb(0.86), 0.7);
-}
-
 function hollow() {
   // Inside a project: the same tune at double speed
   const dr = new Track(),
@@ -505,47 +399,10 @@ function hollow() {
     vo = new Track(),
     kicks = [],
     h = 0.5;
-  const drop = (b) => b >= 8 && b < 12; // Four bars of half-time dubstep
   SONG.forEach(([root, notes], b) => {
     for (let half = 0; half < 2; half++) {
       const o = half * 8,
         fill = b % 4 === 3 && half;
-      if (drop(b)) {
-        [0, 3, ...(half ? [6] : [])].forEach((s) => {
-          kicks.push(at(b, o + s));
-          dr.put(at(b, o + s), 0.6, drum.kick(0.34, 240), s ? 0.6 : 0.95);
-        });
-        dr.put(at(b, o + 4), 0.45, drum.snare(0.24, 190), 0.85);
-        dr.put(at(b, o + 4), 0.4, drum.clap(), 0.4);
-        if (fill) [6, 6.5, 7, 7.5].forEach((s, i) => dr.put(at(b, o + s), 0.2, drum.snare(0.08, 210 + i * 30), 0.25 + i * 0.09));
-        for (let s = 0; s < 8; s++) dr.put(at(b, o + s), 0.12, drum.hat(s % 4 === 2 ? 18 : 60), 0.1, s % 2 ? -0.25 : 0.25);
-        // Call and answer: each half bar says something different
-        const talk = [
-          [
-            [0, 1.9, 1, 'o', 'a'],
-            [2, 0.9, 2, 'e', 'i'],
-            [5, 0.9, 1, 'a', 'o'],
-            [6, 1.8, 3, 'o', 'i'],
-          ],
-          [
-            [0, 0.9, 2, 'o', 'i'],
-            [1.5, 0.9, 2, 'o', 'i'],
-            [3, 0.8, 1, 'a', 'e'],
-            [5, 2.7, 1.5, 'e', 'a'],
-          ],
-        ][(b + half) % 2];
-        talk.forEach(([s, l, n, v1, v2], i) =>
-          ba.put(
-            at(b, o + s),
-            l * STEP + 0.05,
-            growl(root + (i === 3 && half ? 24 : 12), l * STEP, n / (l * STEP), v1, v2),
-            0.9,
-            i % 2 ? 0.12 : -0.12,
-          ),
-        );
-        ba.put(at(b, o), 1, sub(root, STEP * 3.6), 0.4);
-        continue;
-      }
       (fill ? [0, 5, 10, 13] : [0, 10]).forEach((s) => {
         kicks.push(at(b, o + s * h));
         dr.put(at(b, o + s * h), 0.4, drum.kick(0.2, 210), 0.78);
@@ -555,18 +412,12 @@ function hollow() {
       for (let s = 0; s < 16; s++)
         dr.put(at(b, o + s * h) + hum(0.003), 0.1, drum.hat(s % 4 === 2 ? 26 : 75), s % 2 ? 0.045 : 0.105, s % 2 ? -0.3 : 0.25);
     }
-    if (drop(b)) {
-      notes.forEach((n, i) => mu.put(at(b, 0), 16 * STEP + 0.7, pad(n + 12, 16 * STEP - 0.1, 1500), 0.05, (i - 1.5) * 0.5));
-      if (b % 2) vo.put(at(b, 7), 0.4, chop(notes[3] + 12, STEP * 1.6, 'e', 'a'), 0.26);
-      return;
-    }
-    if (b === 7) vo.put(at(b, 0), 16 * STEP, riser(16 * STEP), 0.42);
     [
       [0, 5.5, 0],
       [6, 3.5, 0],
       [10, 2.6, 12],
       [13, 2.7, 7],
-    ].forEach(([s, l, x]) => ba.put(at(b, s), l * STEP + 0.06, reese(root + (x === 12 ? 12 : x === 7 ? -5 : 0), l * STEP), 0.4));
+    ].forEach(([s, l, x]) => ba.put(at(b, s), l * STEP + 0.06, reese(root + (x === 12 ? 12 : x === 7 ? -5 : 0), l * STEP), 0.28));
     [0, 3, 6, 11, 14].forEach((s) => notes.forEach((n, i) => mu.put(at(b, s), 0.5, pad(n + 12, 0.02, 2600), 0.1, (i - 1.5) * 0.4)));
     notes.forEach((n, i) => mu.put(at(b, 0), 16 * STEP + 0.7, pad(n, 16 * STEP - 0.1, 1000), 0.06, (i - 1.5) * 0.4));
     if (b >= 8)
@@ -575,7 +426,6 @@ function hollow() {
   });
   HOOK.forEach(([b, s, m, l]) =>
     [0, 4, 8, 12].forEach((o) => {
-      if (o === 8) return;
       if (o % 8 === 0) le.put(at(b + o, s), 1, bell(m), 0.15, 0.1);
       else vo.put(at(b + o, s), l * STEP + 0.1, chop(m - 12, l * STEP * 0.7, 'e', 'a'), 0.22, 0);
     }),
@@ -595,8 +445,9 @@ function hollow() {
     .add(dr.reverb(0.65, 0.5), 0.16);
 }
 
-function room() {
-  // TV room: lo-fi hip-hop and funk with a guitar line
+// Laid-back lo-fi funk: swung drums, slap bass, electric piano and guitar. The city gets the
+// bright version, with bells and a sung hook; the TV room hears it through an old speaker.
+function funk(bright) {
   const dr = new Track(),
     ba = new Track(),
     ke = new Track(),
@@ -680,16 +531,38 @@ function room() {
     const f = new SVF();
     cr.put(0, N / SR, () => f.run(noise(), 3200, 0.5).bp * 0.0045);
   }
-  const tape = new Track()
+  const sky = new Track(),
+    vo = new Track();
+  if (bright) {
+    SONG.forEach(([, notes], b) => {
+      notes.forEach((n, i) => sky.put(at(b, 0), 16 * STEP + 0.7, pad(n, 16 * STEP - 0.1, b >= 8 ? 1300 : 900), 0.06, (i - 1.5) * 0.4));
+      [3, 8, 14].forEach((s, i) => sky.put(at(b, s, sw), 1.1, bell(notes[(i * 2 + b) % 4] + 12), 0.075, (i - 1) * 0.6));
+    });
+    HOOK.forEach(([b, s, m, l]) =>
+      [4, 12].forEach((o) =>
+        vo.put(at(b + o, s, sw), l * STEP + 0.1, chop(m - 12, l * STEP * 0.85, l > 3 ? 'a' : 'o', l > 3 ? 'o' : 'a'), 0.15, 0.2),
+      ),
+    );
+  }
+  const keys = new Track()
     .add(ke)
     .add(gt, 0.9)
+    .add(sky)
+    .add(vo)
+    .add(vo.echo(STEP * 3, 0.35, 1900), 0.4)
+    .add(sky.reverb(0.88), 0.7)
     .add(ke.echo(STEP * 3, 0.25, 1500), 0.2)
     .add(gt.echo(STEP * 3, 0.35, 2000), 0.3)
     .add(ke.reverb(0.78), 0.45)
-    .add(gt.reverb(0.8), 0.55)
-    .filter((t) => 4600 + 500 * Math.sin((t * TAU * 6) / (N / SR)), 0.7);
+    .add(gt.reverb(0.8), 0.55);
+  if (!bright) keys.filter((t) => 4600 + 500 * Math.sin((t * TAU * 6) / (N / SR)), 0.7);
   const d = duckFrom(kicks, 0.35, 0.2);
-  return new Track().add(dr.drive(1.3).filter(9500, 0.6)).add(ba, 0.85).add(tape, 1.1, d).add(cr, 0.8).add(dr.reverb(0.6, 0.6), 0.12);
+  return new Track()
+    .add(dr.drive(1.3).filter(bright ? 13000 : 9500, 0.6))
+    .add(ba, 0.85)
+    .add(keys, 1.1, d)
+    .add(cr, bright ? 0.35 : 0.8)
+    .add(dr.reverb(0.6, 0.6), 0.12);
 }
 
 // ---------- Sound effects ----------
@@ -704,178 +577,93 @@ const tone =
   (f, d, fm = 0) =>
   (t) =>
     Math.sin(TAU * f * t + fm * Math.exp(-t * 60) * Math.sin(TAU * f * 2.7 * t)) * Math.exp(-t * d) * Math.min(1, t * 2500);
-const crt = (len, d) => {
-  const f = new SVF();
-  let held = 0;
-  return (t, i) => {
-    if (i % 5 === 0) held = noise();
-    return (
-      f.run(held * 0.6 + noise() * 0.5, 3300, 0.6).bp *
-      Math.exp(-t * d) *
-      clamp01((len - t) * 40) *
-      (0.7 + 0.3 * Math.sign(Math.sin(t * TAU * 58)))
-    );
-  };
+// Small and soft: taps, air and a few quiet bells. No static, no buzz.
+const tap = (x, t, g = 1, f = 1500) => {
+  x.put(t, 0.05, tone(f, 95, 0.5), 0.2 * g);
+  x.put(t, 0.04, tone(f * 0.42, 110), 0.25 * g);
 };
-// Everything is an old television: knobs, relays, static, mains buzz and tubes warming up
-const mains = (len, gain = 1) => {
-  // 60Hz hum with a rough edge
-  const f = new SVF();
-  return (t) => {
-    const s = Math.sin(TAU * 60 * t) * 0.5 + Math.tanh(Math.sin(TAU * 120 * t) * 5) * 0.4 + saw((180 * t) % 1, 180 / SR) * 0.25;
-    return (s * 0.6 + f.run(s, 1700, 2).bp * 0.6) * gain * Math.min(1, t * 90) * clamp01((len - t) * 25);
-  };
-};
-const shaped = (sound, shape) => (t) => sound(t) * shape(t);
-const knob = (x, t, g = 1, pitch = 1) => {
-  // Ka-chunk: a plastic click, then the contact landing
-  x.put(t, 0.03, drum.hat(260), 0.3 * g);
-  x.put(t, 0.05, tone(1900 * pitch, 130, 2), 0.32 * g);
-  x.put(t + 0.022, 0.09, drum.kick(0.05, 300 * pitch), 0.6 * g);
-  x.put(t + 0.022, 0.06, drum.rim(), 0.55 * g);
-};
-const channel = (x, t, len, f, g = 1) => {
-  // A slice of another station: static with a trace of sound behind it
-  x.put(t, len, crt(len, 5), 0.55 * g);
-  x.put(t, len, (s) => Math.sign(Math.sin(TAU * f * s)) * 0.07 * g * clamp01((len - s) * 60) * Math.min(1, s * 300));
-};
-const whistle = (f0, f1, len) => {
-  let p = 0;
-  return (t) => {
-    p += (f0 * (f1 / f0) ** clamp01(t / len)) / SR;
-    return Math.sin(TAU * p) * Math.sin(Math.PI * clamp01(t / len)) ** 0.6;
-  };
+const air = (x, t, len, f0, f1, g, pan = 0) => {
+  const s = sweep(f0, f1, len, 0.7);
+  x.put(t, len, (u) => s(u) * Math.sin(Math.PI * clamp01(u / len)) ** 1.5 * g, 1, pan);
 };
 const SFX = {
-  tick: [0.1, (x) => knob(x, 0, 0.7, 1.15)],
-  select: [
-    0.4,
+  tick: [0.08, (x) => tap(x, 0, 0.7, 1900)],
+  fuzz: [0.08, (x) => tap(x, 0, 0.7, 1300)],
+  knob: [
+    0.16,
     (x) => {
-      knob(x, 0);
-      channel(x, 0.05, 0.13, 440);
-      knob(x, 0.18, 0.8, 1.2);
-      x.put(0.2, 0.16, mains(0.16), 0.22);
+      tap(x, 0, 1.2, 1100);
+      tap(x, 0.055, 0.9, 1500);
+    },
+  ],
+  select: [
+    0.5,
+    (x) => {
+      tap(x, 0);
+      x.put(0.01, 0.4, tone(hz(77), 13), 0.16, -0.15);
+      x.put(0.075, 0.42, tone(hz(84), 11), 0.16, 0.15);
     },
   ],
   back: [
-    0.36,
+    0.45,
     (x) => {
-      knob(x, 0, 1, 0.8);
-      channel(x, 0.05, 0.2, 260);
-      x.put(0.05, 0.25, whistle(1500, 240, 0.25), 0.12);
+      tap(x, 0, 1, 1200);
+      x.put(0.01, 0.36, tone(hz(77), 14), 0.15, 0.15);
+      x.put(0.075, 0.36, tone(hz(72), 12), 0.16, -0.15);
     },
   ],
   dive: [
-    2.1,
+    2,
     (x) => {
-      // Static swells for 0.6s, then the tube slams on
-      const s = sweep(300, 5200, 0.6, 1, 1.6);
-      knob(x, 0);
-      x.put(0, 0.62, (t) => s(t) * (t / 0.6) ** 1.6 * clamp01((0.62 - t) * 60) * 1.7);
-      x.put(
-        0,
-        0.6,
-        shaped(mains(0.6), (t) => (t / 0.6) ** 2),
-        0.5,
-      );
-      [0.18, 0.32, 0.43, 0.51].forEach((t, i) => channel(x, t, 0.06, 300 + i * 170, 0.7));
-      x.put(0.6, 0.5, drum.kick(0.4, 240), 0.95);
-      x.put(
-        0.6,
-        1.1,
-        shaped(mains(1.1), (t) => Math.exp(-t * 3.2) * (1 + 0.5 * Math.sin(TAU * 7 * t))),
-        0.75,
-      );
-      x.put(0.6, 1.2, crt(1.2, 4), 0.6);
-      x.put(0.62, 0.9, whistle(2600, 5200, 0.9), 0.035);
+      // A breath in for 0.75s, then a soft landing
+      air(x, 0, 0.95, 300, 2600, 0.6);
+      x.put(0.75, 0.9, sub(34, 0.4, 46), 0.38);
+      [65, 72, 79].forEach((m, i) => x.put(0.77 + i * 0.07, 1.1, bell(m), 0.09, (i - 1) * 0.4));
     },
   ],
   surface: [
-    1,
+    0.9,
     (x) => {
-      // Switched off: the picture collapses to a dot
-      knob(x, 0, 1, 0.8);
-      x.put(0.03, 0.4, crt(0.4, 9), 0.6);
-      x.put(0.03, 0.6, whistle(4200, 110, 0.6), 0.2);
-      x.put(
-        0.05,
-        0.6,
-        shaped(mains(0.6), (t) => Math.exp(-t * 7)),
-        0.5,
-      );
-      for (let i = 0; i < 9; i++) x.put(0.35 + rnd() * 0.5, 0.01, drum.hat(500), 0.12);
+      air(x, 0, 0.7, 2400, 300, 0.5);
+      [79, 72].forEach((m, i) => x.put(0.1 + i * 0.09, 0.7, bell(m), 0.07, 0.3 - i * 0.6));
     },
   ],
   warp: [
-    0.62,
+    0.6,
     (x) => {
-      knob(x, 0);
-      channel(x, 0.04, 0.12, 520);
-      knob(x, 0.16, 0.9, 1.1);
-      channel(x, 0.2, 0.3, 330);
-      x.put(
-        0.2,
-        0.36,
-        shaped(mains(0.36), (t) => Math.exp(-t * 7)),
-        0.45,
-      );
+      air(x, 0, 0.36, 600, 2600, 0.45);
+      x.put(0.08, 0.5, bell(77), 0.08);
     },
   ],
   wipe: [
-    0.8,
+    0.62,
     (x) => {
-      // Flicking through the channels until one sticks
-      [0, 0.11, 0.21, 0.3, 0.38].forEach((t, i) => {
-        knob(x, t, 0.8, 0.9 + i * 0.07);
-        channel(x, t + 0.03, 0.07, [350, 610, 240, 800, 470][i], 0.9);
-      });
-      knob(x, 0.47, 1.1, 0.8);
-      x.put(0.49, 0.28, crt(0.28, 11), 0.5);
-      x.put(
-        0.49,
-        0.28,
-        shaped(mains(0.28), (t) => Math.exp(-t * 8)),
-        0.45,
-      );
+      air(x, 0, 0.45, 500, 3000, 0.45, -0.3);
+      air(x, 0.08, 0.45, 500, 3000, 0.35, 0.3);
+      tap(x, 0.46, 1, 1000);
     },
   ],
   tv: [
-    0.9,
+    0.55,
     (x) => {
-      // Power on: relay, degauss thrum, static clearing
-      knob(x, 0, 1.2, 0.85);
-      x.put(
-        0.05,
-        0.7,
-        shaped(mains(0.7), (t) => Math.exp(-t * 5) * (1 + 0.6 * Math.sin(TAU * 11 * t))),
-        0.85,
-      );
-      x.put(0.08, 0.7, crt(0.7, 5.5), 0.55);
-      x.put(0.05, 0.6, whistle(900, 5600, 0.6), 0.04);
-    },
-  ],
-  fuzz: [
-    0.24,
-    (x) => {
-      x.put(0, 0.23, mains(0.23), 0.4);
-      x.put(0, 0.22, crt(0.22, 12), 0.35);
+      tap(x, 0, 1.2, 1100);
+      tap(x, 0.06, 0.8, 1600);
+      x.put(0.07, 0.45, bell(72), 0.09);
     },
   ],
   on: [
-    1.2,
+    1.3,
     (x) => {
-      knob(x, 0, 1.2, 0.85);
-      x.put(
-        0.06,
-        1.05,
-        shaped(mains(1.05), (t) => Math.exp(-t * 3.5) * (1 + 0.6 * Math.sin(TAU * 9 * t))),
-        0.75,
-      );
-      x.put(0.12, 0.35, crt(0.35, 5), 0.5);
-      knob(x, 0.45, 0.9, 1.1);
-      channel(x, 0.48, 0.12, 440);
-      knob(x, 0.6, 0.9, 1.2);
-      x.put(0.62, 0.5, crt(0.5, 9), 0.4);
+      // The needle finds the groove
+      tap(x, 0, 1.1, 700);
+      [0.09, 0.16, 0.21, 0.31, 0.44].forEach((t, i) => x.put(t, 0.006, (u) => noise() * Math.exp(-u * 1200), 0.16, i % 2 ? 0.4 : -0.4));
+      [65, 72, 79].forEach((m, i) => x.put(0.2 + i * 0.09, 1, bell(m), 0.1, (i - 1) * 0.4));
+    },
+  ],
+  secret: [
+    1.7,
+    (x) => {
+      [65, 68, 72, 77, 80, 84].forEach((m, i) => x.put(i * 0.085, 1.2, bell(m), 0.1, Math.sin(i * 2) * 0.5));
     },
   ],
 };
@@ -913,9 +701,9 @@ const level = (x, target, limit) => {
 };
 const PAD = Math.round(0.25 * SR); // Extra audio on both sides so MP3 padding can't cause a gap in the loop
 for (const [name, make] of [
-  ['city', city],
+  ['city', () => funk(true)],
   ['hollow', hollow],
-  ['room', room],
+  ['room', () => funk(false)],
 ]) {
   if (!wanted(name)) continue;
   seed = 67;

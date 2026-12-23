@@ -94,10 +94,6 @@ button {
 .big-title span {
   display: inline-block;
 }
-.big-title span {
-  animation-fill-mode: both;
-  animation: up 0.55s 0.16s cubic-bezier(0.15, 0.9, 0.2, 1) both;
-}
 @keyframes up {
   from {
     transform: translateY(105%);
@@ -791,6 +787,287 @@ h1:focus {
     font-size: 1.02rem;
   }
 }
+/* The record in the corner. A card slides out from behind it to say what is playing. */
+.vinyl {
+  --size: 118px;
+  position: fixed;
+  z-index: 3;
+  left: 1.2rem;
+  bottom: calc(var(--dock) + 16px);
+  height: var(--size);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+.vinyl .disc {
+  position: relative;
+  z-index: 1;
+  width: var(--size);
+  height: var(--size);
+  flex: none;
+  border-radius: 50%;
+  pointer-events: auto;
+  filter: drop-shadow(0 8px 10px #0009);
+  transition: scale 0.15s;
+}
+.vinyl .disc:hover {
+  scale: 1.05;
+}
+.vinyl .disc:active {
+  scale: 0.97;
+}
+.vinyl .disc span {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #17141f 0 2.5%, #0000 3.2%),
+    radial-gradient(circle, #0000 0 24.5%, #000 25% 26%, #0000 27%),
+    var(--cover) center / 36% no-repeat,
+    conic-gradient(from 20deg, #0000 0 6%, #ffffff4d 13%, #0000 21% 55%, #ffffff40 63%, #0000 71%),
+    repeating-radial-gradient(circle, #08070b 0 1.5px, #1b1822 2.5px 3px);
+  box-shadow: inset 0 0 0 1px #4b465a;
+  animation: spin 2.4s linear infinite paused;
+}
+/* Rounds the cover off into the record's label */
+.vinyl .disc span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #0000 0 24.6%, #0c0b10 25.4% 36%, #0000 36.5%);
+}
+.vinyl.playing .disc span {
+  animation-play-state: running;
+}
+.song {
+  display: grid;
+  justify-items: start;
+  min-width: 226px;
+  margin-left: calc(var(--size) * -0.5);
+  padding: 0.7rem 1.1rem 0.75rem calc(var(--size) * 0.5 + 0.9rem);
+  line-height: 1.35;
+  font-size: 0.9rem;
+  color: #17141f;
+  background: linear-gradient(#fff, #f3f0f8);
+  border-radius: 0 20px 20px 0;
+  box-shadow:
+    inset 0 -3px 0 #c9c3d6,
+    0 10px 22px #0008;
+  clip-path: inset(-40px -40px -40px 50%);
+  translate: -62% 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    translate 0.45s cubic-bezier(0.2, 0.9, 0.25, 1),
+    opacity 0.2s 0.2s,
+    visibility 0s 0.45s;
+}
+.song b {
+  font-size: 1.1rem;
+}
+.song button {
+  margin-top: 0.3rem;
+  padding: 0.35rem 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: #5b3fd0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.song button:hover {
+  color: #17141f;
+}
+.vinyl.open .song,
+.vinyl.playing:has(.disc:focus-visible) .song,
+.vinyl.playing:focus-within:has(.song :focus-visible) .song {
+  translate: 0 0;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  clip-path: inset(-40px -40px -40px 0);
+  transition:
+    translate 0.45s cubic-bezier(0.2, 0.9, 0.25, 1),
+    opacity 0.1s,
+    visibility 0s;
+}
+@media (hover: hover) {
+  .vinyl.playing:hover .song {
+    translate: 0 0;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    clip-path: inset(-40px -40px -40px 0);
+    transition:
+      translate 0.45s cubic-bezier(0.2, 0.9, 0.25, 1),
+      opacity 0.1s,
+      visibility 0s;
+  }
+}
+@media (min-width: 821px) {
+  .copy.home {
+    left: 4.4rem;
+    width: 19rem;
+    bottom: calc(var(--dock) + 150px);
+  }
+}
+@media (min-width: 821px) and (max-height: 780px) {
+  .vinyl {
+    --size: 96px;
+  }
+  .copy.home {
+    bottom: calc(var(--dock) + 118px);
+  }
+}
+@media (max-width: 820px) {
+  .vinyl {
+    --size: 84px;
+    left: 0.9rem;
+    bottom: calc(var(--dock) + 10px);
+  }
+  .app:not([data-k='city']) .vinyl {
+    --size: 62px;
+  }
+  /* Inside a project it sits in the corner of the picture, clear of the text */
+  .app[data-k='hollow'] .vinyl {
+    bottom: calc(58% + 10px);
+  }
+  .vinyl {
+    align-items: flex-end;
+  }
+  .song button {
+    min-height: 44px;
+    margin-bottom: -0.5rem;
+  }
+  .copy.proj {
+    padding-bottom: 84px;
+  }
+  .copy.home {
+    bottom: calc(var(--dock) + 78px);
+  }
+  .music .copy.home {
+    bottom: calc(var(--dock) + 14px);
+  }
+}
+
+/* On short phones the TV pages need all their space for text, so the record moves up beside the TV */
+@media (max-width: 820px) and (max-height: 760px) {
+  .app[data-k='tv'] .vinyl {
+    --size: 54px;
+    bottom: calc(100% - 402px);
+    left: 0.5rem;
+  }
+  .copy.proj {
+    padding-bottom: 1.2rem;
+  }
+}
+
+/* Changing page splits the colours of the title, along with the picture */
+.big-title span {
+  animation:
+    up 0.55s 0.16s cubic-bezier(0.15, 0.9, 0.2, 1) both,
+    split 0.4s 0.3s steps(5) both;
+}
+.panel .plate b,
+.id h1 {
+  animation: split 0.4s 0.12s steps(5) both;
+}
+@keyframes split {
+  from {
+    text-shadow:
+      -0.09em 0 #ff2e5ecc,
+      0.09em 0 #2ef0ffcc;
+  }
+  40% {
+    text-shadow:
+      0.06em 0.02em #ff2e5ecc,
+      -0.06em 0 #2ef0ffcc;
+  }
+  to {
+    text-shadow:
+      0 0 #ff2e5e00,
+      0 0 #2ef0ff00;
+  }
+}
+
+/* First visit: the screen switches on like an old television */
+.power {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  animation: power 1.5s both;
+}
+.power::before,
+.power::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+/* Two black shutters meet in the middle, with a bright line where they part */
+.power::before {
+  background:
+    linear-gradient(#060509, #060509) top / 100% 50.2% no-repeat,
+    linear-gradient(#060509, #060509) bottom / 100% 50.2% no-repeat;
+  animation: shutters 0.42s 0.62s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+.power::after {
+  inset: calc(50% - 2px) 0 auto;
+  height: 4px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 26px 8px #bfe6ff;
+  animation: line 0.95s 0.1s both;
+}
+@keyframes power {
+  0%,
+  66% {
+    background: #dff1ff00;
+  }
+  72% {
+    background: #dff1ff59;
+  }
+  80% {
+    background: #06050959;
+  }
+  100% {
+    background: #06050900;
+  }
+}
+@keyframes shutters {
+  to {
+    background-size:
+      100% 0,
+      100% 0;
+  }
+}
+@keyframes line {
+  0% {
+    transform: scaleX(0);
+  }
+  12% {
+    transform: scaleX(0.02);
+  }
+  48% {
+    transform: scaleX(1);
+  }
+  62% {
+    transform: scale(1, 1.6);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1, 30);
+    opacity: 0;
+  }
+}
+.secret:focus {
+  outline: none;
+  box-shadow: none;
+}
+.secret .btn[aria-disabled='true'] {
+  opacity: 0.6;
+}
+
 /* Now playing: a small TV with a record player built into its control panel */
 .deck {
   --body: #e8e2d4;
@@ -844,7 +1121,7 @@ h1:focus {
   height: 200px;
   border: 0;
 }
-.disc {
+.deck .disc {
   position: relative;
   aspect-ratio: 1;
   border-radius: 50%;
@@ -856,7 +1133,7 @@ h1:focus {
   animation: spin 1.8s linear infinite paused;
 }
 /* A mark on the label, so the turning shows */
-.disc::after {
+.deck .disc::after {
   content: '';
   position: absolute;
   left: 42%;
@@ -885,19 +1162,17 @@ h1:focus {
   color: #a8320a;
   font-weight: 600;
 }
-/* No video: the record itself is on screen */
-.deck.backup {
-  grid-template-columns: 1fr;
+.eject {
+  grid-column: 1 / -1;
+  min-height: 34px;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: #fff;
+  background: #17141f;
+  border-radius: 8px;
 }
-.deck.backup .screen {
-  height: 112px;
-  display: grid;
-  place-items: center;
-  background: repeating-linear-gradient(#0000 0 2px, #0002 2px 4px), repeating-conic-gradient(#ff5a1f 0 15deg, #f5a70a 15deg 30deg);
-}
-.deck.backup .disc {
-  width: 92px;
-  box-shadow: 0 0 0 2px #17141f;
+.eject:hover {
+  background: #3a3548;
 }
 /* Each kind of page has a quiet corner for it */
 .app[data-k='city'] .deck {
@@ -937,11 +1212,8 @@ h1:focus {
 /* On phones it is a wide set standing above the dock, and the page moves up to make room */
 @media (max-width: 820px) {
   .music {
-    --strip: 236px;
+    --strip: 266px;
     --dock: calc(78px + var(--strip));
-  }
-  .music.on-backup {
-    --strip: 146px;
   }
   .music .dock {
     height: 78px;
@@ -954,24 +1226,21 @@ h1:focus {
     height: calc(var(--strip) - 18px);
     padding: 9px 14px 9px 10px;
     grid-template-columns: 200px 1fr;
-    grid-template-rows: 1fr auto;
+    grid-template-rows: 1fr auto auto;
     gap: 8px 14px;
   }
   .deck .screen {
     grid-column: 1;
     grid-row: 1 / -1;
   }
+  .eject {
+    grid-column: 2;
+    min-height: 44px;
+  }
   .deck > .disc {
-    width: 88px;
+    width: 76px;
     align-self: end;
     justify-self: center;
-  }
-  .app[data-k] .deck.backup {
-    grid-template-columns: 170px 1fr;
-    grid-template-rows: 1fr;
-  }
-  .deck.backup .screen {
-    height: 110px;
   }
   .music .panel {
     top: 32%;
@@ -982,13 +1251,14 @@ h1:focus {
   .music .copy.proj {
     top: 340px;
   }
-  .music.on-backup .copy.proj {
-    top: 404px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .disc {
+  .deck .disc,
+  .vinyl .disc span {
     animation: none;
+  }
+  .vinyl .song {
+    transition: none;
   }
 }
 

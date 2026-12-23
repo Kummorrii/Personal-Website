@@ -26,9 +26,18 @@ const start = async (hash = '') => {
 const dock = (name) => screen.getAllByRole('button', { name }).find((el) => el.closest('.dock'));
 
 beforeEach(() => {
+  localStorage.clear();
   still = false;
   window.matchMedia = () => ({ matches: still });
-  world = { setPage: jest.fn(), setStrip: jest.fn(), dive: jest.fn(), hover: jest.fn(), dispose: jest.fn() };
+  world = {
+    setPage: jest.fn(),
+    setStrip: jest.fn(),
+    dive: jest.fn(),
+    hover: jest.fn(),
+    turn: jest.fn(),
+    channel: jest.fn(),
+    dispose: jest.fn(),
+  };
   sound = {
     remembered: () => false,
     connect: jest.fn(),
@@ -36,7 +45,7 @@ beforeEach(() => {
     play: jest.fn(),
     scene: jest.fn(),
     dive: jest.fn(),
-    backup: jest.fn(),
+    hold: jest.fn(),
     dispose: jest.fn(),
   };
   createWorld.mockReset().mockReturnValue(world);
@@ -120,42 +129,54 @@ test('sound stays off until the visitor asks for it', async () => {
   expect(sound.toggle).toHaveBeenCalledWith(true);
 });
 
-test('streams 60% Daily with credit once sound is on, and stops when it is off', async () => {
+const record = () => screen.getByRole('button', { name: 'Music' });
+
+test('the record starts and stops the music, and its card hides itself', async () => {
   await start();
-  const youtube = (info) =>
+  jest.useFakeTimers();
+  const vinyl = document.querySelector('.vinyl');
+  expect(vinyl).not.toHaveClass('playing');
+  fireEvent.click(record());
+  expect(sound.toggle).toHaveBeenLastCalledWith(true);
+  expect(vinyl).toHaveClass('playing', 'open');
+  expect(screen.getByText('Playing now:')).toBeInTheDocument();
+  act(() => jest.advanceTimersByTime(8000));
+  expect(vinyl).toHaveClass('playing');
+  expect(vinyl).not.toHaveClass('open');
+  fireEvent.click(record());
+  expect(sound.toggle).toHaveBeenLastCalledWith(false);
+  expect(vinyl).not.toHaveClass('playing');
+  jest.useRealTimers();
+});
+
+test('60% Daily opens in its own credited player and pauses the site music', async () => {
+  await start();
+  const youtube = (data) =>
     act(() => {
       window.dispatchEvent(
         new MessageEvent('message', {
           origin: 'https://www.youtube-nocookie.com',
           source: document.querySelector('iframe').contentWindow,
-          data: JSON.stringify({ event: 'infoDelivery', info }),
+          data: JSON.stringify(data),
         }),
       );
     });
+  fireEvent.click(record());
   expect(document.querySelector('iframe')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Sound' }));
+  fireEvent.click(screen.getByText('Play 60% Daily'));
   expect(document.querySelector('iframe').src).toContain('/embed/b65t8gwbZcQ');
-  expect(document.querySelector('iframe').src).toContain('loop=1');
-
-  youtube({ playerState: 1, videoData: { video_id: 'fg9RT-sCwJA' } });
-  expect(screen.getByText('Playing now')).toBeInTheDocument();
-  expect(screen.getByText('60% Daily')).toBeInTheDocument();
+  expect(sound.hold).toHaveBeenLastCalledWith(true);
+  youtube({ event: 'infoDelivery', info: { playerState: 1, videoData: { video_id: 'fg9RT-sCwJA' } } });
   expect(screen.getByRole('link', { name: 'Sān-Z, ZZZ OST' }).href).toContain('fg9RT-sCwJA');
-  expect(sound.backup).not.toHaveBeenCalledWith(true);
-
-  fireEvent.click(screen.getByRole('button', { name: 'Sound' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back to site music' }));
   expect(document.querySelector('iframe')).not.toBeInTheDocument();
-});
+  expect(sound.hold).toHaveBeenLastCalledWith(false);
 
-test('plays the original soundtrack when YouTube cannot be reached', async () => {
-  await start();
-  jest.useFakeTimers();
-  fireEvent.click(screen.getByRole('button', { name: 'Sound' }));
-  act(() => jest.advanceTimersByTime(10000));
-  jest.useRealTimers();
+  fireEvent.click(screen.getByText('Play 60% Daily'));
+  youtube({ event: 'onError', info: 150 });
   expect(document.querySelector('iframe')).not.toBeInTheDocument();
-  expect(screen.getByText('Site soundtrack')).toBeInTheDocument();
-  expect(sound.backup).toHaveBeenLastCalledWith(true);
+  expect(screen.getByText('YouTube is blocked here')).toBeInTheDocument();
+  expect(sound.hold).toHaveBeenLastCalledWith(false);
 });
 
 test('every page has a working address and arrows that lead somewhere', () => {
@@ -164,4 +185,35 @@ test('every page has a working address and arrows that lead somewhere', () => {
     [-1, 1].forEach((d) => expect(neighbour(i, d)).toBeLessThan(pages.length));
   });
   expect(pageFromHash('#nope')).toBe(0);
+});
+
+test('the screen powers on for a first visit only', async () => {
+  const { unmount } = await start();
+  const power = document.querySelector('.power');
+  expect(power).toBeInTheDocument();
+  fireEvent.animationEnd(power);
+  expect(document.querySelector('.power')).not.toBeInTheDocument();
+  unmount();
+  await start();
+  expect(document.querySelector('.power')).not.toBeInTheDocument();
+});
+
+test('five turns of a TV knob find the hidden channel, which pulls a project', async () => {
+  await start('#toolkit');
+  const turn = () => act(() => createWorld.mock.calls[createWorld.mock.calls.length - 1][0].onTurn());
+  for (let i = 0; i < 4; i++) turn();
+  expect(screen.queryByText('You found the hidden channel.')).not.toBeInTheDocument();
+  turn();
+  expect(screen.getByText('You found the hidden channel.')).toBeInTheDocument();
+  expect(world.channel).toHaveBeenLastCalledWith({ pull: null });
+
+  jest.useFakeTimers();
+  fireEvent.click(screen.getByRole('button', { name: 'Pull' }));
+  act(() => jest.advanceTimersByTime(1600));
+  jest.useRealTimers();
+  const { pull } = world.channel.mock.calls[world.channel.mock.calls.length - 1][0];
+  fireEvent.click(screen.getByRole('button', { name: `Open ${pages[pull].name}` }));
+  expect(window.location.hash).toBe(`#${pages[pull].id}`);
+  expect(world.channel).toHaveBeenLastCalledWith(null);
+  expect(screen.queryByText(/You pulled/)).not.toBeInTheDocument();
 });

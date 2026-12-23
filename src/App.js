@@ -4,16 +4,29 @@ import './App.css';
 import { createSound } from './audio/sound';
 import BigTitle from './components/BigTitle';
 import Info from './components/Info';
+import Secret from './components/Secret';
 import Nameplate, { plateClass } from './components/Nameplate';
-import NowPlaying from './components/NowPlaying';
+import SongPlayer from './components/SongPlayer';
+import Vinyl from './components/Vinyl';
+import { PULL_TIME } from './world/channel';
 import { HOLLOWS, ROOM, neighbour, pageFromHash, pages, parentOf, profile, songs } from './content';
 
 const INK = '#17141F';
 const kindOf = (page) => pages[page].kind;
 const isTvKind = (kind) => kind === 'room' || kind === 'tv';
-// Height of the music player on phones; matches --strip in App.css
-const STRIP = 236;
-const BACKUP_STRIP = 146;
+// Height of the 60% Daily player on phones; matches --strip in App.css
+const STRIP = 266;
+const TURNS = 5; // Turns of a TV's knob to reach the hidden channel
+const SEEN = 'glenn-seen';
+const firstVisit = () => {
+  try {
+    const seen = localStorage.getItem(SEEN);
+    localStorage.setItem(SEEN, '1');
+    return !seen;
+  } catch {
+    return false;
+  }
+};
 const prefersStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const Arrow = ({ to, direction, onClick }) =>
@@ -30,7 +43,9 @@ export default function App() {
   const [diving, setDiving] = useState(false);
   const [flat, setFlat] = useState(false); // No 3D available: show a plain version instead
   const [soundOn, setSoundOn] = useState(false);
-  const [music, setMusic] = useState(false); // Waits for a click, like all sound in browsers
+  const [awake, setAwake] = useState(false); // Waits for a click, like all sound in browsers
+  const [powering, setPowering] = useState(false); // The screen switches on the first time someone visits
+  const [secret, setSecret] = useState(null); // The hidden channel: { pulled, pulling }
   const { page, from } = view;
   const p = pages[page];
   const kind = p.kind;
@@ -52,7 +67,7 @@ export default function App() {
     sound.current = player;
     player.connect(() => {
       wokeAt.current = Date.now();
-      setMusic(true);
+      setAwake(true);
     });
     setSoundOn(player.remembered());
     return () => player.dispose();
@@ -64,17 +79,72 @@ export default function App() {
     // A returning visitor's first click wakes the sound, so don't let that same click turn it off
     if (soundOn && Date.now() - wokeAt.current < 400) return;
     setSoundOn(!soundOn);
-    setMusic(!soundOn);
+    setAwake(!soundOn);
+    setSong(false);
+    setNote('');
     sound.current?.toggle(!soundOn);
   };
 
-  const [backup, setBackup] = useState(false); // YouTube is unavailable
-  const playBackup = useCallback((on) => {
-    setBackup(on);
-    sound.current?.backup(on);
+  // 60% Daily takes over from the site's own music while its player is open
+  const [song, setSong] = useState(false);
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    sound.current?.hold(song);
+  }, [song]);
+  const songFailed = useCallback(() => {
+    setNote('YouTube is blocked here');
+    setSong(false);
   }, []);
-  const strip = music ? (backup ? BACKUP_STRIP : STRIP) : 0;
+  const strip = song ? STRIP : 0;
   const stripRef = useRef(strip);
+
+  useLayoutEffect(() => {
+    if (firstVisit() && !prefersStill()) setPowering(true);
+  }, []);
+
+  // ---------- The hidden channel ----------
+  const turns = useRef(0);
+  const hidden = useRef(null);
+  const pullTimer = useRef(0);
+  const showSecret = useCallback((next) => {
+    clearTimeout(pullTimer.current);
+    hidden.current = next;
+    setSecret(next);
+  }, []);
+  const pull = useCallback(() => {
+    const now = hidden.current;
+    if (!now || now.pulling) return;
+    const others = HOLLOWS.filter((i) => i !== now.pulled);
+    const pulled = others[Math.floor(Math.random() * others.length)];
+    play('warp');
+    world.current?.channel({ pull: pulled });
+    showSecret({ pulled, pulling: true });
+    pullTimer.current = setTimeout(() => {
+      play('secret');
+      showSecret({ pulled, pulling: false });
+    }, PULL_TIME * 1000);
+  }, [play, showSecret]);
+  const turnKnob = useCallback(() => {
+    if (hidden.current) {
+      pull();
+      return;
+    }
+    turns.current += 1;
+    const left = TURNS - turns.current;
+    play(left ? 'knob' : 'secret');
+    world.current?.turn(left > 0 && left < TURNS - 1 ? `${left} more` : '');
+    if (left) return;
+    turns.current = 0;
+    world.current?.channel({ pull: null });
+    showSecret({ pulled: null, pulling: false });
+  }, [play, pull, showSecret]);
+  const leaveSecret = useCallback(() => {
+    turns.current = 0;
+    if (!hidden.current) return;
+    world.current?.channel(null);
+    showSecret(null);
+  }, [showSecret]);
+  useEffect(() => () => clearTimeout(pullTimer.current), []);
 
   // ---------- Getting around ----------
   const arrive = useCallback(
@@ -90,12 +160,13 @@ export default function App() {
         else play('warp');
       }
       sound.current?.scene(now);
+      leaveSecret();
       pageRef.current = next;
       moveFocus.current = true;
       setView({ page: next, from: previous });
       if (!quiet) window.history.pushState(null, '', next ? `#${pages[next].id}` : window.location.pathname + window.location.search);
     },
-    [play],
+    [leaveSecret, play],
   );
 
   const go = useCallback(
@@ -128,7 +199,11 @@ export default function App() {
   useEffect(() => {
     const onKey = (event) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.key === 'Escape') go(parentOf(pageRef.current));
+      if (event.key === 'Escape') {
+        if (hidden.current) leaveSecret();
+        else go(parentOf(pageRef.current));
+      }
+      if (event.key === 'ArrowUp' && !event.repeat && !hidden.current && kindOf(pageRef.current) === 'tv') turnKnob();
       if (event.key === 'ArrowRight') go(neighbour(pageRef.current, 1));
       if (event.key === 'ArrowLeft') go(neighbour(pageRef.current, -1));
     };
@@ -152,7 +227,7 @@ export default function App() {
       window.removeEventListener('popstate', onHistory);
       document.removeEventListener('click', onLink);
     };
-  }, [go, play]);
+  }, [go, leaveSecret, play, turnKnob]);
 
   // ---------- The 3D world ----------
   useEffect(() => {
@@ -176,6 +251,8 @@ export default function App() {
           still: prefersStill(),
           onPick: go,
           onHover: (thing) => play(thing === 'tv' ? 'fuzz' : 'tick'),
+          onTurn: turnKnob,
+          beat: () => sound.current?.beat() ?? null,
           onFail: giveUp,
         });
         world.current.setStrip(stripRef.current);
@@ -186,7 +263,7 @@ export default function App() {
       world.current?.dispose();
       world.current = null;
     };
-  }, [go, play]);
+  }, [go, play, turnKnob]);
 
   useLayoutEffect(() => {
     stripRef.current = strip;
@@ -216,11 +293,7 @@ export default function App() {
   };
 
   return (
-    <div
-      className={`app ${diving ? 'diving' : ''} ${flat ? 'flat' : ''} ${music ? 'music' : ''} ${backup ? 'on-backup' : ''}`}
-      data-k={kind}
-      style={colors || undefined}
-    >
+    <div className={`app ${diving ? 'diving' : ''} ${flat ? 'flat' : ''} ${song ? 'music' : ''}`} data-k={kind} style={colors || undefined}>
       {slideIn && <div className="bg" key={`bg${from}`} style={{ '--b': pages[from].color }} />}
       {tv && <div className={slideIn ? 'bg in' : 'bg'} key={`bg${page}`} style={{ '--b': p.color }} />}
       {tv && <BigTitle key={page}>{p.title}</BigTitle>}
@@ -298,9 +371,33 @@ export default function App() {
             </button>
           ))}
         </div>
-        <Info key={page} page={page} late={from !== null && !isTvKind(kindOf(from))} onPick={go} onHover={tick} />
+        {secret ? (
+          <Secret
+            {...secret}
+            onPull={pull}
+            onOpen={go}
+            onLeave={() => {
+              play('tv');
+              leaveSecret();
+            }}
+          />
+        ) : (
+          <Info key={page} page={page} late={from !== null && !isTvKind(kindOf(from))} onPick={go} onHover={tick} />
+        )}
       </main>
-      {music && <NowPlaying songs={songs} quiet={diving} onBackup={playBackup} />}
+      {song ? (
+        <SongPlayer songs={songs} quiet={diving} onClose={() => setSong(false)} onFail={songFailed} />
+      ) : (
+        <Vinyl
+          playing={soundOn && awake}
+          note={note}
+          onToggle={toggleSound}
+          onSong={() => {
+            setNote('');
+            setSong(true);
+          }}
+        />
+      )}
 
       <Arrow to={neighbour(page, -1)} direction="prev" onClick={() => go(neighbour(page, -1))} />
       <Arrow to={neighbour(page, 1)} direction="next" onClick={() => go(neighbour(page, 1))} />
@@ -321,6 +418,9 @@ export default function App() {
         ))}
       </nav>
       <div className="tag" ref={tag} aria-hidden="true" />
+      {powering && (
+        <div className="power" aria-hidden="true" onAnimationEnd={(event) => event.target === event.currentTarget && setPowering(false)} />
+      )}
     </div>
   );
 }

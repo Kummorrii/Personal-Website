@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
-// Background music, streamed by the official YouTube player. YouTube asks for its video to stay
+// Plays 60% Daily through the official YouTube player. YouTube asks for its video to stay
 // visible (at least 200 x 200) while it plays, so it is the screen of a little TV with a
 // record player built in.
-// If YouTube can't be reached, the site's own soundtrack plays instead.
 const YOUTUBE = 'https://www.youtube-nocookie.com';
 const VOLUME = 45;
 const GIVE_UP_AFTER = 7000;
@@ -14,27 +13,19 @@ const BUFFERING = 3;
 const send = (frame, message) => frame?.contentWindow?.postMessage(JSON.stringify({ id: 'deck', channel: 'widget', ...message }), YOUTUBE);
 const command = (frame, func, ...args) => send(frame, { event: 'command', func, args });
 
-let unreachable = false; // Don't make the visitor wait twice
-
-export default function NowPlaying({ songs, quiet, onBackup }) {
+export default function SongPlayer({ songs, quiet, onClose, onFail }) {
   const frame = useRef(null);
   const [state, setState] = useState(null); // What YouTube says it is doing
   const [current, setCurrent] = useState(songs[0].video);
-  const [backup, setBackup] = useState(unreachable);
   const loaded = useRef(null);
-  const spinning = backup || state === PLAYING;
+  const spinning = state === PLAYING;
   const song = songs.find((s) => s.video === current) || songs[0];
 
   // Listen to the player
   useEffect(() => {
-    if (backup) return undefined;
     let heard = false;
     let last = null;
     let resume = false;
-    const giveUp = () => {
-      unreachable = true;
-      setBackup(true);
-    };
     const onMessage = (event) => {
       if (event.origin !== YOUTUBE || event.source !== frame.current?.contentWindow) return;
       let data;
@@ -43,7 +34,7 @@ export default function NowPlaying({ songs, quiet, onBackup }) {
       } catch {
         return;
       }
-      if (data.event === 'onError') giveUp();
+      if (data.event === 'onError') onFail();
       if (!heard) {
         heard = true;
         clearInterval(hello);
@@ -65,14 +56,14 @@ export default function NowPlaying({ songs, quiet, onBackup }) {
       } else if (resume) command(frame.current, 'playVideo');
     };
     const onBlocked = (event) => {
-      if (event.blockedURI.startsWith(YOUTUBE)) giveUp();
+      if (event.blockedURI.startsWith(YOUTUBE)) onFail();
     };
     const hello = setInterval(() => send(frame.current, { event: 'listening' }), 300);
-    let timer = setTimeout(giveUp, GIVE_UP_AFTER);
+    let timer = setTimeout(onFail, GIVE_UP_AFTER);
     loaded.current = () => {
       if (heard) return;
       clearTimeout(timer);
-      timer = setTimeout(giveUp, REPLY_AFTER_LOAD);
+      timer = setTimeout(onFail, REPLY_AFTER_LOAD);
     };
     window.addEventListener('message', onMessage);
     document.addEventListener('visibilitychange', onVisibility);
@@ -84,12 +75,7 @@ export default function NowPlaying({ songs, quiet, onBackup }) {
       document.removeEventListener('visibilitychange', onVisibility);
       document.removeEventListener('securitypolicyviolation', onBlocked);
     };
-  }, [backup]);
-
-  useEffect(() => {
-    onBackup(backup);
-    return () => onBackup(false);
-  }, [backup, onBackup]);
+  }, [onFail]);
 
   // Duck the music while falling into a hollow
   useEffect(() => {
@@ -108,40 +94,30 @@ export default function NowPlaying({ songs, quiet, onBackup }) {
   });
 
   return (
-    <section className={`deck ${spinning ? 'spinning' : ''} ${backup ? 'backup' : ''}`} aria-label="Music">
+    <section className={`deck ${spinning ? 'spinning' : ''}`} aria-label="Music">
       <div className="screen">
-        {backup ? (
-          <div className="disc" aria-hidden="true" />
-        ) : (
-          <iframe
-            ref={frame}
-            title="60% Daily on YouTube"
-            src={`${YOUTUBE}/embed/${first.video}?${query}`}
-            allow="autoplay; encrypted-media; picture-in-picture"
-            referrerPolicy="strict-origin-when-cross-origin"
-            onLoad={() => loaded.current?.()}
-          />
-        )}
+        <iframe
+          ref={frame}
+          title="60% Daily on YouTube"
+          src={`${YOUTUBE}/embed/${first.video}?${query}`}
+          allow="autoplay; encrypted-media; picture-in-picture"
+          referrerPolicy="strict-origin-when-cross-origin"
+          onLoad={() => loaded.current?.()}
+        />
       </div>
-      {!backup && <div className="disc" aria-hidden="true" />}
+      <div className="disc" aria-hidden="true" />
       <div className="credit">
         <span role="status">
           {spinning ? 'Playing now' : state === null || state === BUFFERING ? 'Loading music' : 'Tap the video to play'}
         </span>
-        {backup ? (
-          <>
-            <b>Site soundtrack</b>
-            <span>Made for this portfolio</span>
-          </>
-        ) : (
-          <>
-            <b>{song.name}</b>
-            <a href={`https://www.youtube.com/watch?v=${song.video}`} target="_blank" rel="noopener noreferrer">
-              {song.artist}
-            </a>
-          </>
-        )}
+        <b>{song.name}</b>
+        <a href={`https://www.youtube.com/watch?v=${song.video}`} target="_blank" rel="noopener noreferrer">
+          {song.artist}
+        </a>
       </div>
+      <button type="button" className="eject" onClick={onClose}>
+        Back to site music
+      </button>
     </section>
   );
 }

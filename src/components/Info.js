@@ -1,4 +1,5 @@
 import { TVS, pages } from '../content';
+import Agent from './Agent';
 import Nameplate, { plateClass } from './Nameplate';
 
 function Actions({ links }) {
@@ -67,6 +68,8 @@ export default function Info({ page, late, onPick, onHover }) {
       </section>
     );
   }
+
+  if (p.profile) return <Agent profile={p.profile} links={<Actions links={p.links} />} onPick={onPick} onHover={onHover} />;
 
   if (p.kind === 'tv') {
     return (

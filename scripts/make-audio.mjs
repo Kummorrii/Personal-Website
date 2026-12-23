@@ -613,12 +613,16 @@ const SFX = {
     },
   ],
   dive: [
-    2,
+    2.4,
     (x) => {
-      // A breath in for 0.75s, then a soft landing
-      air(x, 0, 0.95, 300, 2600, 0.6);
-      x.put(0.75, 0.9, sub(34, 0.4, 46), 0.38);
-      [65, 72, 79].forEach((m, i) => x.put(0.77 + i * 0.07, 1.1, bell(m), 0.09, (i - 1) * 0.4));
+      // The name slams in, a breath, then a soft landing at 1.15s
+      air(x, 0, 0.2, 900, 3200, 0.5, -0.4);
+      tap(x, 0.1, 1.5, 700);
+      x.put(0.1, 0.35, sub(52, 0.12, 90), 0.4);
+      x.put(0.11, 0.6, bell(77), 0.07, 0.3);
+      air(x, 0.4, 0.95, 300, 2600, 0.6);
+      x.put(1.15, 0.9, sub(34, 0.4, 46), 0.38);
+      [65, 72, 79].forEach((m, i) => x.put(1.17 + i * 0.07, 1.1, bell(m), 0.09, (i - 1) * 0.4));
     },
   ],
   surface: [

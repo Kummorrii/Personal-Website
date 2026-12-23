@@ -105,13 +105,36 @@ export const pages = [
     color: '#FF9DB8',
     text: INK,
     titleColor: INK,
-    art: img('glenn.webp'),
-    lead: 'Second-year BSIT student at Cebu Institute of Technology - University.',
-    points: [
-      'Passionate about anything tech: devices, programming, cybersecurity',
-      'I make web apps, games, and machine learning tools',
-      'Massive gamer',
-    ],
+    // Laid out as a character screen (see components/Agent.js)
+    profile: {
+      lead: 'I make web apps, games, and machine learning tools.',
+      ticker: 'Glenn Orlanes',
+      // To swap the photo: change src and its size, then redraw outline around the person,
+      // or use a rectangle such as 'M0 0H900V676H0Z' for the whole picture
+      photo: {
+        src: img('glenn.webp'),
+        width: 900,
+        height: 676,
+        view: '50 125 720 551',
+        outline:
+          'M66 680L92 612L112 548L136 510L188 484L248 464L292 444L310 420L317 398L314 352L300 326L288 298L282 258L288 214L310 182L344 161L394 148L440 157L472 169L508 184L527 210L535 246L529 282L514 304L512 316L528 312L536 298L566 289L599 302L614 324L616 356L629 360L642 386L643 442L652 498L692 566L727 630L752 680Z',
+      },
+      facts: [
+        ['School', 'Cebu Institute of Technology - University'],
+        ['Course', 'BSIT, second year'],
+        ['Team', 'The Lorax, 3rd place at Malfunction 2026'],
+        ['Into', 'Gadgets, cybersecurity, and a lot of games'],
+      ],
+      // Each skill and the project it was used in
+      skills: [
+        ['Three.js', 'cosima'],
+        ['TypeScript', 'cosima'],
+        ['React', 'asa'],
+        ['Python', 'f1'],
+        ['scikit-learn', 'f1'],
+        ['Godot', 'game-jam'],
+      ],
+    },
     links: [
       ['See my projects', '#home'],
       ['Email me', MAIL],
@@ -190,6 +213,45 @@ export const pages = [
     ],
   },
 ];
+
+// The robot guide. It says the first line when a visitor reaches a page, and the rest when tapped.
+export const guide = {
+  name: 'Gamay',
+  dizzy: { text: 'Whoa, whoa. Everything is spinning.' },
+  lines: {
+    home: [
+      { text: 'Hi, I’m Gamay! Tap a glowing circle to dive into a project.' },
+      { text: 'Not sure where to start? Cosima has a whole galaxy in it.', to: '#cosima', label: 'Go to Cosima' },
+      { text: 'Those TVs are all about Glenn.', to: '#about', label: 'Meet Glenn' },
+      { text: 'My name means “small” in Cebuano. I prefer “compact”.' },
+    ],
+    cosima: [
+      { text: '60,000 stars in here. Please don’t ask me to count them.' },
+      { text: 'Search for any star and the camera flies you there.', to: 'https://project-cosima.vercel.app', label: 'Try it live' },
+    ],
+    asa: [
+      { text: 'This one gets you lost on purpose. It won 3rd place!' },
+      { text: '“Asa ta padulong?” means “Where are we going?” Good question.' },
+    ],
+    f1: [
+      { text: 'It runs every race 5,000 times. I get dizzy after one lap.' },
+      { text: 'It trains itself every week. I should do that too.' },
+    ],
+    'game-jam': [
+      { text: 'A night shift in that hospital? I’ll wait out here.' },
+      { text: 'Glenn made the late-game cutscenes and the lighting.' },
+    ],
+    about: [{ text: 'Pick a TV. The big one is Glenn.' }, { text: 'I tried living in one of these. Too much static.' }],
+    me: [
+      { text: 'That’s the boss! Tap a disc to see that skill in action.' },
+      { text: 'Hiring? Say hi!', to: '#contact', label: 'Contact Glenn' },
+    ],
+    hackathon: [{ text: 'One day, one team, one app that gets you lost.' }, { text: 'Third place! I’ve told everyone.' }],
+    toolkit: [{ text: 'So many tools. I only have two hands.' }, { text: 'Python, C, Three.js... I speak fluent beep.' }],
+    'off-the-clock': [{ text: 'Psst. Try turning that TV’s knob. Five times.' }, { text: 'I’m not in any gacha banner yet. Rude.' }],
+    contact: [{ text: 'Go on, say hi! I’ll hold the envelope.' }, { text: 'Beep beep. That means “send it”.' }],
+  },
+};
 
 export const HOLLOWS = [1, 2, 3, 4];
 export const ROOM = 5;

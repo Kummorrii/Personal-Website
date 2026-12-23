@@ -209,9 +209,9 @@ export function createSound() {
       const now = ctx.currentTime;
       muffle.frequency.cancelScheduledValues(now);
       muffle.frequency.setValueAtTime(9000, now);
-      muffle.frequency.exponentialRampToValueAtTime(260, now + 0.7);
-      muffle.frequency.setValueAtTime(260, now + 0.75);
-      muffle.frequency.exponentialRampToValueAtTime(18000, now + 1.15);
+      muffle.frequency.exponentialRampToValueAtTime(260, now + 1.1);
+      muffle.frequency.setValueAtTime(260, now + 1.15);
+      muffle.frequency.exponentialRampToValueAtTime(18000, now + 1.55);
     },
     dispose() {
       disposed = true;

@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { HOLLOWS, ROOM, TVS, pages, tvPhotos } from '../content';
 import { drawChannel } from './channel';
 import { diveShader, glitchShader } from './dives';
+import { createGuide } from './guide';
 import { createIntro } from './intro';
 
 const small = () => window.innerWidth <= 820;
@@ -14,6 +15,7 @@ const roomTextTop = () => document.querySelector('.copy.home')?.offsetTop ?? win
 // hovered or clicked.
 //   setPage(page)    move to a page
 //   setStrip(px)     make room for the 60% Daily player: a strip above the dock on phones, a corner elsewhere
+//   react(mood)      make the robot guide 'talk', 'happy' or 'dizzy'. It stands where robot, its button, is
 //   skipIntro()      cut the opening shot short
 //   dive(page, done) fly the camera into a hollow, then call done()
 //   hover(index)     light up a hollow, or -1 for none
@@ -21,7 +23,7 @@ const roomTextTop = () => document.querySelector('.copy.home')?.offsetTop ?? win
 //   channel(state)   show the hidden channel ({ pull: page or null }), or null for normal TV
 // With intro set, it opens on a TV in a dark room; onIntro('start') then onIntro('arrive') report it.
 // beat() gives the music's position in beats, or null when it isn't playing.
-export function createWorld({ host, tag, plates, page, still, onPick, onHover, onTurn, beat, intro: opening, onIntro, onFail }) {
+export function createWorld({ host, tag, robot, plates, page, still, onPick, onHover, onTurn, beat, intro: opening, onIntro, onFail }) {
   const canvas = document.createElement('canvas'),
     stop = new AbortController(),
     { signal } = stop;
@@ -674,13 +676,13 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
   HS.add(themes[0]);
   let diving = false; // From the start of a dive until its effect has faded
   function themeStep(dt) {
-    if (trans) du.k.value = Math.min(1, dive * 2.2);
+    if (trans) du.k.value = trans.hold > 0 ? 0 : Math.min(1, dive * 2.2);
     else if (diving) du.k.value *= Math.exp(-dt * 4.5);
     if (!trans && (du.k.value < 0.02 || kind() !== 'hollow')) diving = false;
     themes.forEach((o) => {
       o.visible = diving;
     });
-    if (!diving) return;
+    if (!diving || trans?.hold > 0) return;
     du.T.value += dt;
     du.ar.value = W / H;
     if (trans) du.at.value.set(((portals[diveI].x / W) * 2 - 1) * du.ar.value, 1 - (portals[diveI].y / H) * 2);
@@ -1023,6 +1025,11 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
         o.q.set(a[0], a[1], a[2]);
         o.tr = a[3];
         o.ts = 1;
+      } else if (i === sel && pages[page].profile) {
+        // This page has a photo instead of a TV
+        o.q.set(m ? -13 : -19, 0, -1);
+        o.tr = 1.2;
+        o.ts = 1;
       } else if (i === sel) {
         const z = m ? Math.min(5.3 / o.w, 3.95 / o.h) : Math.min(5.6 / o.w, 4.3 / o.h);
         o.ts = z;
@@ -1185,7 +1192,9 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
       return;
     }
     if (trans) {
-      dive = Math.min(1, dive + dt / 0.75);
+      // Time almost stops while the project's name slams across the screen
+      trans.hold -= dt;
+      dive = Math.min(1, dive + (trans.hold > 0 ? dt * 0.12 : dt / 0.75));
       if (dive >= 1) {
         const a = trans;
         trans = null;
@@ -1226,6 +1235,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     g.style.opacity = hov >= 0 || time < hintUntil ? 1 : 0;
     g.style.transform = `translate(${Math.min(mxy[0] + 16, W - g.offsetWidth - 12)}px,${mxy[1] - 46}px) skewX(-12deg)`;
     if (kd === 'hollow' && Math.abs(vx - vxT) < W * 0.05 && hole === 0) {
+      guideStep(dt);
       glitchStep(dt);
       return;
     }
@@ -1283,7 +1293,13 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     cam.lookAt(0, cy - par.y * 0.25, 0);
     cam.setViewOffset(W, H, vx, H / 2 + cy * U - (H - fl), W, F);
     R.render(S, cam);
+    guideStep(dt);
     glitchStep(dt);
+  }
+  const guide = robot && createGuide({ R, spot: robot, environment: S.environment, still });
+  function guideStep(dt) {
+    const { x, y } = hu.bt.value;
+    guide?.step(dt, { W, F, pointer: mxy, kick: film ? 0 : Math.max(x, y), hidden: !!trans });
   }
   R.autoClear = false;
   host.append(canvas);
@@ -1322,13 +1338,14 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     }
     if (still) hole = inTvs(to) ? 1 : 0;
     if (!flown) glitch();
+    guide?.drop();
     hintUntil = 0;
     pose();
     if (to === 'tv') tvs[TVS.indexOf(page)].u.stat.value = 1;
   }
   function startDive(next, done) {
     endFilm(true);
-    trans = { done };
+    trans = { done, hold: 0.42 };
     diveI = HOLLOWS.indexOf(next);
     dive = 0.001;
     diving = true;
@@ -1405,6 +1422,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
       pose();
     },
     dive: startDive,
+    react: (mood) => guide?.react(mood),
     skipIntro: () => endFilm(true),
     hover(i) {
       hh = i;
@@ -1450,6 +1468,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
         .concat(pi, secretSlide)
         .forEach((s) => s.tex.dispose());
       gu.tex.value?.dispose();
+      guide?.dispose();
       S.environment?.dispose();
       R.dispose();
       canvas.remove();

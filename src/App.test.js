@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from './App';
-import { neighbour, pageFromHash, pages } from './content';
+import { guide, neighbour, pageFromHash, pages } from './content';
 import { createWorld } from './world/createWorld';
 import { createSound } from './audio/sound';
 
@@ -35,6 +35,7 @@ beforeEach(() => {
     dive: jest.fn(),
     hover: jest.fn(),
     skipIntro: jest.fn(),
+    react: jest.fn(),
     turn: jest.fn(),
     channel: jest.fn(),
     dispose: jest.fn(),
@@ -232,4 +233,37 @@ test('five turns of a TV knob find the hidden channel, which pulls a project', a
   expect(window.location.hash).toBe(`#${pages[pull].id}`);
   expect(world.channel).toHaveBeenLastCalledWith(null);
   expect(screen.queryByText(/You pulled/)).not.toBeInTheDocument();
+});
+
+test('a dive opens with the project name slamming across', async () => {
+  await start();
+  fireEvent.click(dock('Cosima'));
+  expect(document.querySelector('.cut-in')).toHaveTextContent('Cosima');
+  act(() => world.dive.mock.calls[0][1]());
+  expect(document.querySelector('.cut-in')).not.toBeInTheDocument();
+});
+
+test('the robot guide says hello once, then answers taps', async () => {
+  jest.useFakeTimers({ doNotFake: ['setImmediate', 'queueMicrotask'] });
+  window.history.replaceState(null, '', '/');
+  render(<App />);
+  const bubble = document.querySelector('.bubble');
+  act(() => jest.advanceTimersByTime(1500));
+  expect(bubble).toHaveTextContent('Tap a glowing circle');
+  act(() => jest.advanceTimersByTime(7000));
+  expect(bubble).toBeEmptyDOMElement();
+  fireEvent.click(screen.getByRole('button', { name: 'Talk to Gamay' }));
+  expect(screen.getByRole('link', { name: 'Go to Cosima' })).toHaveAttribute('href', '#cosima');
+  jest.useRealTimers();
+});
+
+test('Who I am lists the facts, and each skill opens the project it was used in', async () => {
+  await start('#me');
+  expect(screen.getByText('Cebu Institute of Technology - University')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Python/ }));
+  expect(window.location.hash).toBe('#f1');
+});
+
+test('the guide has something to say on every page', () => {
+  pages.forEach(({ id }) => expect(guide.lines[id].length).toBeGreaterThan(1));
 });

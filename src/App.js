@@ -3,6 +3,8 @@ import { FaVolumeHigh, FaVolumeXmark } from 'react-icons/fa6';
 import './App.css';
 import { createSound } from './audio/sound';
 import BigTitle from './components/BigTitle';
+import CutIn from './components/CutIn';
+import Guide from './components/Guide';
 import Info from './components/Info';
 import Secret from './components/Secret';
 import Nameplate, { plateClass } from './components/Nameplate';
@@ -13,6 +15,7 @@ import { HOLLOWS, ROOM, neighbour, pageFromHash, pages, parentOf, profile, songs
 
 const INK = '#17141F';
 const kindOf = (page) => pages[page].kind;
+const hasTv = (page) => kindOf(page) === 'tv' && !pages[page].profile;
 const isTvKind = (kind) => kind === 'room' || kind === 'tv';
 // Room for the 60% Daily player on phones: text ends above it (matches --strip in App.css), and
 // the city only moves up a little, since the player stands beside it
@@ -45,6 +48,7 @@ const Arrow = ({ to, direction, onClick }) =>
 export default function App() {
   const [view, setView] = useState(() => ({ page: pageFromHash(window.location.hash), from: null }));
   const [diving, setDiving] = useState(false);
+  const [cut, setCut] = useState(null); // The project whose name is slamming across the screen
   const [flat, setFlat] = useState(false); // No 3D available: show a plain version instead
   const [soundOn, setSoundOn] = useState(false);
   const [awake, setAwake] = useState(false); // Waits for a click, like all sound in browsers
@@ -65,6 +69,7 @@ export default function App() {
   const tag = useRef(null);
   const plates = useRef([]);
   const moveFocus = useRef(false);
+  const robot = useRef(null);
 
   // ---------- Sound ----------
   useEffect(() => {
@@ -80,6 +85,7 @@ export default function App() {
 
   const play = useCallback((name) => sound.current?.play(name), []);
   const tick = useCallback(() => play('tick'), [play]);
+  const react = useCallback((mood) => world.current?.react(mood), []);
   const toggleSound = () => {
     // A returning visitor's first click wakes the sound, so don't let that same click turn it off
     if (soundOn && Date.now() - wokeAt.current < 400) return;
@@ -210,10 +216,12 @@ export default function App() {
       if (world.current && !prefersStill() && kindOf(pageRef.current) === 'city' && kindOf(next) === 'hollow') {
         busy.current = true;
         setDiving(true);
+        setCut(next);
         sound.current?.dive();
         world.current.dive(next, () => {
           busy.current = false;
           setDiving(false);
+          setCut(null);
           arrive(next, { ...options, landed: true });
           const after = queued.current;
           queued.current = null;
@@ -233,7 +241,7 @@ export default function App() {
         if (hidden.current) leaveSecret();
         else go(parentOf(pageRef.current));
       }
-      if (event.key === 'ArrowUp' && !event.repeat && !hidden.current && kindOf(pageRef.current) === 'tv') turnKnob();
+      if (event.key === 'ArrowUp' && !event.repeat && !hidden.current && hasTv(pageRef.current)) turnKnob();
       if (event.key === 'ArrowRight') go(neighbour(pageRef.current, 1));
       if (event.key === 'ArrowLeft') go(neighbour(pageRef.current, -1));
     };
@@ -268,6 +276,7 @@ export default function App() {
       world.current = null;
       busy.current = false;
       setDiving(false);
+      setCut(null);
       setBoot(null);
       setFlat(true);
     };
@@ -277,6 +286,7 @@ export default function App() {
         world.current = createWorld({
           host: host.current,
           tag: tag.current,
+          robot: robot.current,
           plates: plates.current,
           page: pageRef.current,
           still: prefersStill(),
@@ -435,6 +445,9 @@ export default function App() {
           }}
         />
       )}
+
+      {!flat && <Guide page={page} awake={!boot && !diving} spot={robot} react={react} play={play} />}
+      {cut !== null && <CutIn page={cut} />}
 
       <Arrow to={neighbour(page, -1)} direction="prev" onClick={() => go(neighbour(page, -1))} />
       <Arrow to={neighbour(page, 1)} direction="next" onClick={() => go(neighbour(page, 1))} />

@@ -15,19 +15,21 @@ const INK = '#17141F';
 const kindOf = (page) => pages[page].kind;
 const isTvKind = (kind) => kind === 'room' || kind === 'tv';
 // Height of the 60% Daily player on phones; matches --strip in App.css
-const STRIP = 266;
+const STRIP = 228;
 const TURNS = 5; // Turns of a TV's knob to reach the hidden channel
 const SEEN = 'glenn-seen';
-const firstVisit = () => {
+const prefersStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The opening shot is for a first visit to the home page. Add ?intro to the address to see it again.
+const wantsIntro = () => {
+  if (prefersStill() || pageFromHash(window.location.hash) !== 0) return false;
+  if (new URLSearchParams(window.location.search).has('intro')) return true;
   try {
-    const seen = localStorage.getItem(SEEN);
-    localStorage.setItem(SEEN, '1');
-    return !seen;
+    return !localStorage.getItem(SEEN);
   } catch {
-    return false;
+    return true;
   }
 };
-const prefersStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LOAD_LIMIT = 5000; // Don't keep anyone waiting for the intro
 
 const Arrow = ({ to, direction, onClick }) =>
   to >= 0 && (
@@ -44,7 +46,8 @@ export default function App() {
   const [flat, setFlat] = useState(false); // No 3D available: show a plain version instead
   const [soundOn, setSoundOn] = useState(false);
   const [awake, setAwake] = useState(false); // Waits for a click, like all sound in browsers
-  const [powering, setPowering] = useState(false); // The screen switches on the first time someone visits
+  // The opening shot: 'loading', then 'playing', then 'entering' as the page slides in, then null
+  const [boot, setBoot] = useState(() => (wantsIntro() ? 'loading' : null));
   const [secret, setSecret] = useState(null); // The hidden channel: { pulled, pulling }
   const { page, from } = view;
   const p = pages[page];
@@ -98,9 +101,34 @@ export default function App() {
   const strip = song ? STRIP : 0;
   const stripRef = useRef(strip);
 
-  useLayoutEffect(() => {
-    if (firstVisit() && !prefersStill()) setPowering(true);
-  }, []);
+  // ---------- The opening shot ----------
+  const bootRef = useRef(boot);
+  bootRef.current = boot;
+  useEffect(() => {
+    if (!boot) return undefined;
+    if (boot === 'entering') {
+      try {
+        localStorage.setItem(SEEN, '1');
+      } catch {
+        /* it will play again next time */
+      }
+    }
+    const skip = () => world.current?.skipIntro();
+    const limit = { loading: LOAD_LIMIT, playing: 9000, entering: 1500 }[boot];
+    const timer = setTimeout(() => {
+      if (boot === 'playing') skip();
+      setBoot(null);
+    }, limit);
+    if (boot === 'playing') {
+      window.addEventListener('pointerdown', skip);
+      window.addEventListener('keydown', skip);
+    }
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('pointerdown', skip);
+      window.removeEventListener('keydown', skip);
+    };
+  }, [boot]);
 
   // ---------- The hidden channel ----------
   const turns = useRef(0);
@@ -238,6 +266,7 @@ export default function App() {
       world.current = null;
       busy.current = false;
       setDiving(false);
+      setBoot(null);
       setFlat(true);
     };
     import('./world/createWorld')
@@ -253,6 +282,8 @@ export default function App() {
           onHover: (thing) => play(thing === 'tv' ? 'fuzz' : 'tick'),
           onTurn: turnKnob,
           beat: () => sound.current?.beat() ?? null,
+          intro: bootRef.current === 'loading',
+          onIntro: (moment) => setBoot(moment === 'start' ? 'playing' : 'entering'),
           onFail: giveUp,
         });
         world.current.setStrip(stripRef.current);
@@ -293,7 +324,11 @@ export default function App() {
   };
 
   return (
-    <div className={`app ${diving ? 'diving' : ''} ${flat ? 'flat' : ''} ${song ? 'music' : ''}`} data-k={kind} style={colors || undefined}>
+    <div
+      className={`app ${diving ? 'diving' : ''} ${flat ? 'flat' : ''} ${song ? 'music' : ''} ${boot === 'entering' ? 'entering' : boot ? 'booting' : ''}`}
+      data-k={kind}
+      style={colors || undefined}
+    >
       {slideIn && <div className="bg" key={`bg${from}`} style={{ '--b': pages[from].color }} />}
       {tv && <div className={slideIn ? 'bg in' : 'bg'} key={`bg${page}`} style={{ '--b': p.color }} />}
       {tv && <BigTitle key={page}>{p.title}</BigTitle>}
@@ -418,9 +453,7 @@ export default function App() {
         ))}
       </nav>
       <div className="tag" ref={tag} aria-hidden="true" />
-      {powering && (
-        <div className="power" aria-hidden="true" onAnimationEnd={(event) => event.target === event.currentTarget && setPowering(false)} />
-      )}
+      {boot === 'loading' && <div className="cover" />}
     </div>
   );
 }

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { FaBackwardStep, FaForwardStep, FaPause, FaPlay } from 'react-icons/fa6';
 
 // Plays 60% Daily through the official YouTube player. YouTube asks for its video to stay
-// visible (at least 200 x 200) while it plays, so it is the screen of a little TV with a
-// record player built in.
+// visible (at least 200 x 200) while it plays, so it is the screen of a little
+// music player and the click wheel below works it.
 const YOUTUBE = 'https://www.youtube-nocookie.com';
 const VOLUME = 45;
 const GIVE_UP_AFTER = 7000;
@@ -10,7 +11,7 @@ const REPLY_AFTER_LOAD = 1500; // The player answers right after loading, unless
 const PLAYING = 1;
 const BUFFERING = 3;
 
-const send = (frame, message) => frame?.contentWindow?.postMessage(JSON.stringify({ id: 'deck', channel: 'widget', ...message }), YOUTUBE);
+const send = (frame, message) => frame?.contentWindow?.postMessage(JSON.stringify({ id: 'ipod', channel: 'widget', ...message }), YOUTUBE);
 const command = (frame, func, ...args) => send(frame, { event: 'command', func, args });
 
 export default function SongPlayer({ songs, quiet, onClose, onFail }) {
@@ -18,7 +19,7 @@ export default function SongPlayer({ songs, quiet, onClose, onFail }) {
   const [state, setState] = useState(null); // What YouTube says it is doing
   const [current, setCurrent] = useState(songs[0].video);
   const loaded = useRef(null);
-  const spinning = state === PLAYING;
+  const playing = state === PLAYING;
   const song = songs.find((s) => s.video === current) || songs[0];
 
   // Listen to the player
@@ -93,31 +94,40 @@ export default function SongPlayer({ songs, quiet, onClose, onFail }) {
     origin: window.location.origin,
   });
 
+  const Toggle = playing ? FaPause : FaPlay;
+  const toggle = () => command(frame.current, playing ? 'pauseVideo' : 'playVideo');
+
   return (
-    <section className={`deck ${spinning ? 'spinning' : ''}`} aria-label="Music">
-      <div className="screen">
-        <iframe
-          ref={frame}
-          title="60% Daily on YouTube"
-          src={`${YOUTUBE}/embed/${first.video}?${query}`}
-          allow="autoplay; encrypted-media; picture-in-picture"
-          referrerPolicy="strict-origin-when-cross-origin"
-          onLoad={() => loaded.current?.()}
-        />
-      </div>
-      <div className="disc" aria-hidden="true" />
-      <div className="credit">
-        <span role="status">
-          {spinning ? 'Playing now' : state === null || state === BUFFERING ? 'Loading music' : 'Tap the video to play'}
-        </span>
+    <section className="ipod" aria-label="Music">
+      <div className="now">
+        <span role="status">{playing ? 'Playing now' : state === null || state === BUFFERING ? 'Loading music' : 'Paused'}</span>
         <b>{song.name}</b>
         <a href={`https://www.youtube.com/watch?v=${song.video}`} target="_blank" rel="noopener noreferrer">
           {song.artist}
         </a>
       </div>
-      <button type="button" className="eject" onClick={onClose}>
-        Back to site music
-      </button>
+      <iframe
+        ref={frame}
+        title="60% Daily on YouTube"
+        src={`${YOUTUBE}/embed/${first.video}?${query}`}
+        allow="autoplay; encrypted-media; picture-in-picture"
+        referrerPolicy="strict-origin-when-cross-origin"
+        onLoad={() => loaded.current?.()}
+      />
+      <div className="wheel">
+        <button type="button" className="menu" aria-label="Menu: back to site music" title="Back to site music" onClick={onClose}>
+          Menu
+        </button>
+        <button type="button" className="last" aria-label="Previous song" onClick={() => command(frame.current, 'previousVideo')}>
+          <FaBackwardStep aria-hidden="true" />
+        </button>
+        <button type="button" className="skip" aria-label="Next song" onClick={() => command(frame.current, 'nextVideo')}>
+          <FaForwardStep aria-hidden="true" />
+        </button>
+        <button type="button" className="hit" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>
+          <Toggle aria-hidden="true" />
+        </button>
+      </div>
     </section>
   );
 }

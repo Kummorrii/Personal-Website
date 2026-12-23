@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { HOLLOWS, ROOM, TVS, pages, tvPhotos } from '../content';
 import { drawChannel } from './channel';
 import { diveShader, glitchShader } from './dives';
+import { createIntro } from './intro';
 
 const small = () => window.innerWidth <= 820;
 const roomTextTop = () => document.querySelector('.copy.home')?.offsetTop ?? window.innerHeight * 0.75;
@@ -12,13 +13,15 @@ const roomTextTop = () => document.querySelector('.copy.home')?.offsetTop ?? win
 // and the TV room. React decides which page is open; this draws it and reports what was
 // hovered or clicked.
 //   setPage(page)    move to a page
-//   setStrip(px)     keep a strip above the dock clear on phones
+//   setStrip(px)     make room for the 60% Daily player: a strip above the dock on phones, a corner elsewhere
+//   skipIntro()      cut the opening shot short
 //   dive(page, done) fly the camera into a hollow, then call done()
 //   hover(index)     light up a hollow, or -1 for none
 //   turn(hint)       turn the open TV's knob and show a hint beside the pointer
 //   channel(state)   show the hidden channel ({ pull: page or null }), or null for normal TV
+// With intro set, it opens on a TV in a dark room; onIntro('start') then onIntro('arrive') report it.
 // beat() gives the music's position in beats, or null when it isn't playing.
-export function createWorld({ host, tag, plates, page, still, onPick, onHover, onTurn, beat, onFail }) {
+export function createWorld({ host, tag, plates, page, still, onPick, onHover, onTurn, beat, intro: opening, onIntro, onFail }) {
   const canvas = document.createElement('canvas'),
     stop = new AbortController(),
     { signal } = stop;
@@ -341,6 +344,7 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
       h,
       d,
       gl,
+      screen: sc,
       knobs,
       spin: 0,
       si: 0,
@@ -692,11 +696,15 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
     // Nearest hollows first, so overlapping ones pick the front one
     return [3, 2, 0, 1].find((i) => Math.hypot(x - portals[i].x, y - portals[i].y) < portals[i].r) ?? -1;
   }
+  let aside = 0, // How far the city has moved over for the player
+    wide = [1, 1],
+    settle = 0, // Extra distance, used up as the camera glides to a stop after the intro
+    settling = true;
   function hubStep(dt) {
     const e = (r) => 1 - Math.exp(-dt * r),
       L = small() ? hubL.sml : hubL.big;
     hu.t.value += still ? 0 : dt;
-    hu.en.value = Math.min(1, hu.en.value + dt / 1.15);
+    if (settling) hu.en.value = Math.min(1, hu.en.value + dt / 1.15);
     const f = Math.tan((15 * Math.PI) / 180) * 2;
     let D = Math.max(L.h / f, L.w / ((f * W) / H)),
       lx = L.look[0],
@@ -704,7 +712,11 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
       lz = L.look[2],
       ti = L.tilt;
     hc.aspect = W / H;
-    hc.setViewOffset(W, H, 0, 0, W, F);
+    aside += ((corner() ? Math.min(88, W * 0.06) : 0) - aside) * e(6);
+    // wide draws more of the city around the usual view, for the TV screen in the intro
+    hc.setViewOffset(W, H, -aside - ((wide[0] - 1) / 2) * W, -((wide[1] - 1) / 2) * F, wide[0] * W, wide[1] * F);
+    settle *= settling ? Math.exp(-dt * 3) : 1;
+    D *= 1 + settle;
     const tl = ti - par.y * 0.07;
     hc.position.set(lx + par.x * 2.2, ly + Math.sin(tl) * D, lz + Math.cos(tl) * D);
     hc.lookAt(lx, ly, lz);
@@ -907,7 +919,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
   const drawn = new T.Vector2();
   let lastJolt = -9;
   function glitch() {
-    if (still) return;
+    if (still || film) return;
     // Skipping quickly through pages must not turn into a strobe
     gu.n.value = time - lastJolt > 0.6 ? 1 : 0;
     lastJolt = time;
@@ -916,15 +928,37 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
   function glitchStep(dt) {
     if (gu.g.value <= 0) return;
     gu.g.value = Math.max(0, gu.g.value - dt / 0.38);
+    grab();
+    gu.ar.value = W / F;
+    R.render(GS, hc);
+  }
+  // Copies what has been drawn so far into a texture
+  function grab() {
     R.getDrawingBufferSize(drawn);
     const old = gu.tex.value;
     if (!old || old.image.width !== drawn.x || old.image.height !== drawn.y) {
       old?.dispose();
       gu.tex.value = new T.FramebufferTexture(drawn.x, drawn.y);
+      gu.tex.value.minFilter = gu.tex.value.magFilter = T.LinearFilter;
     }
-    gu.ar.value = W / F;
     R.copyFramebufferToTexture(gu.tex.value);
-    R.render(GS, hc);
+    return gu.tex.value;
+  }
+  // ---------- Opening shot ----------
+  let film = null,
+    flare = 0; // The city lights up as the camera arrives
+  function endFilm(skipped) {
+    if (!film) return;
+    film.end();
+    film = null;
+    wide = [1, 1];
+    settling = true;
+    if (skipped) settle = 0.15;
+    // A shock wave rolls out through the city, and the TVs slide in from the side
+    hu.m.value.set(0, 0, small() ? 1.4 : 2.4);
+    vx = vxT - W * 0.45;
+    flare = 1;
+    onIntro('arrive');
   }
   // ---------- Hidden channel ----------
   let secret = null,
@@ -975,6 +1009,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     H = 1,
     F = 1, // Full height of the picture
     strip = 0; // On phones the music TV stands above the dock, so pages are laid out in H and the picture carries on behind it
+  const corner = () => !small() && strip > 0;
   const dockH = () => (small() ? 78 : H <= 780 ? 84 : 96);
   function pose(jump) {
     const m = small(),
@@ -993,6 +1028,13 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
         o.ts = z;
         o.q.set(m ? 0 : -2.95, 0, m ? 0 : 0.6);
         o.tr = m ? -0.1 : 0.17;
+        if (corner()) {
+          // Smaller, and to the right of the player
+          const left = 262,
+            fit = Math.min(0.86, (W * 0.52 - left) / (z * o.w * full));
+          o.ts = z * fit;
+          o.q.x = (left + (z * fit * o.w * full) / 2 - W / 2) / full;
+        }
       } else {
         o.q.set((i < sel ? -1 : 1) * (m ? 13 : 19), a[1] * 0.6, -1);
         o.tr = i < sel ? 1.2 : -1.2;
@@ -1136,6 +1178,12 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
       tvk = kd === 'room' || kd === 'tv';
     par.x += ((still ? 0 : mxy[0] / W - 0.5) - par.x) * e(4);
     par.y += ((still ? 0 : mxy[1] / H - 0.5) - par.y) * e(4);
+    if (film) {
+      par.set(0, 0);
+      const done = film.step(dt, W, F);
+      if (done) endFilm();
+      return;
+    }
     if (trans) {
       dive = Math.min(1, dive + dt / 0.75);
       if (dive >= 1) {
@@ -1150,7 +1198,8 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     const b = still ? null : beat(),
       kick = b === null ? 0 : Math.min(1, (b % 1) * 14) * Math.exp(-(b % 1) * 4.6) * (Math.floor(b) % 4 ? 0.8 : 1.15),
       even = b !== null && Math.floor(b) % 2;
-    hu.bt.value.set(even ? 0 : kick, even ? kick : 0);
+    flare *= Math.exp(-dt * 3.2);
+    hu.bt.value.set(Math.max(flare, even ? 0 : kick), Math.max(flare, even ? kick : 0));
     const hT = tvk ? 1 : 0;
     hole += Math.sign(hT - hole) * Math.min(Math.abs(hT - hole), still ? 1 : dt / 0.6);
     const j = still ? 1 : e(tvk ? 7 : 6);
@@ -1240,6 +1289,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
   host.append(canvas);
   function setPage(next) {
     if (next === page) return;
+    endFilm(true);
     const prev = page,
       from = kind(),
       flown = landed;
@@ -1277,6 +1327,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     if (to === 'tv') tvs[TVS.indexOf(page)].u.stat.value = 1;
   }
   function startDive(next, done) {
+    endFilm(true);
     trans = { done };
     diveI = HOLLOWS.indexOf(next);
     dive = 0.001;
@@ -1286,6 +1337,25 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     du.col.value = pc[diveI];
     hov = -1;
     pose();
+  }
+  if (opening && !still && kind() === 'city') {
+    settle = 0.5;
+    settling = false;
+    film = createIntro({
+      R,
+      S,
+      set: tvs[0],
+      lights: [key, rim],
+      pictures: pi,
+      hues: pc,
+      grab,
+      drawCity(dt, x, y) {
+        wide = [x, y];
+        settling = film.rising();
+        R.clear();
+        hubStep(dt);
+      },
+    });
   }
   if (kind() === 'hollow') base = 'hollow';
   hole = inTvs(kind()) ? 1 : 0;
@@ -1323,15 +1393,18 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     }
     frame = requestAnimationFrame(loop);
   }
+  if (film) onIntro('start');
   frame = requestAnimationFrame(loop);
   const world = {
     setPage,
     setStrip(height) {
       if (height === strip) return;
       strip = height;
-      size();
+      if (small()) size();
+      else pose();
     },
     dive: startDive,
+    skipIntro: () => endFilm(true),
     hover(i) {
       hh = i;
     },

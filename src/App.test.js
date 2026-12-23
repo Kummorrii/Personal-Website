@@ -26,7 +26,7 @@ const start = async (hash = '') => {
 const dock = (name) => screen.getAllByRole('button', { name }).find((el) => el.closest('.dock'));
 
 beforeEach(() => {
-  localStorage.clear();
+  localStorage.setItem('glenn-seen', '1');
   still = false;
   window.matchMedia = () => ({ matches: still });
   world = {
@@ -34,6 +34,7 @@ beforeEach(() => {
     setStrip: jest.fn(),
     dive: jest.fn(),
     hover: jest.fn(),
+    skipIntro: jest.fn(),
     turn: jest.fn(),
     channel: jest.fn(),
     dispose: jest.fn(),
@@ -168,7 +169,7 @@ test('60% Daily opens in its own credited player and pauses the site music', asy
   expect(sound.hold).toHaveBeenLastCalledWith(true);
   youtube({ event: 'infoDelivery', info: { playerState: 1, videoData: { video_id: 'fg9RT-sCwJA' } } });
   expect(screen.getByRole('link', { name: 'Sān-Z, ZZZ OST' }).href).toContain('fg9RT-sCwJA');
-  fireEvent.click(screen.getByRole('button', { name: 'Back to site music' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Menu: back to site music' }));
   expect(document.querySelector('iframe')).not.toBeInTheDocument();
   expect(sound.hold).toHaveBeenLastCalledWith(false);
 
@@ -187,15 +188,30 @@ test('every page has a working address and arrows that lead somewhere', () => {
   expect(pageFromHash('#nope')).toBe(0);
 });
 
-test('the screen powers on for a first visit only', async () => {
+test('the opening shot plays for a first visit to the home page only', async () => {
+  const options = () => createWorld.mock.calls[createWorld.mock.calls.length - 1][0];
+  const app = () => document.querySelector('.app');
+  localStorage.clear();
   const { unmount } = await start();
-  const power = document.querySelector('.power');
-  expect(power).toBeInTheDocument();
-  fireEvent.animationEnd(power);
-  expect(document.querySelector('.power')).not.toBeInTheDocument();
+  expect(options().intro).toBe(true);
+  expect(app()).toHaveClass('booting');
+  act(() => options().onIntro('start'));
+  expect(document.querySelector('.cover')).not.toBeInTheDocument();
+  fireEvent.keyDown(window, { key: 'Enter' });
+  expect(world.skipIntro).toHaveBeenCalled();
+  act(() => options().onIntro('arrive'));
+  expect(app()).toHaveClass('entering');
+  expect(app()).not.toHaveClass('booting');
   unmount();
-  await start();
-  expect(document.querySelector('.power')).not.toBeInTheDocument();
+
+  const second = await start();
+  expect(options().intro).toBe(false);
+  expect(app()).not.toHaveClass('booting');
+  second.unmount();
+
+  localStorage.clear();
+  await start('#cosima');
+  expect(options().intro).toBe(false);
 });
 
 test('five turns of a TV knob find the hidden channel, which pulls a project', async () => {

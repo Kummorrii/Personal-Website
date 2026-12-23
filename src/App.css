@@ -990,73 +990,108 @@ h1:focus {
   }
 }
 
-/* First visit: the screen switches on like an old television */
-.power {
+/* First visit: the intro plays in the 3D scene, then the page slides in over it */
+.cover {
   position: fixed;
   inset: 0;
   z-index: 9;
+  background: #000;
   pointer-events: none;
-  animation: power 1.5s both;
 }
-.power::before,
-.power::after {
+/* The TV's standby light, while things load */
+.cover::after {
   content: '';
   position: absolute;
-  inset: 0;
-}
-/* Two black shutters meet in the middle, with a bright line where they part */
-.power::before {
-  background:
-    linear-gradient(#060509, #060509) top / 100% 50.2% no-repeat,
-    linear-gradient(#060509, #060509) bottom / 100% 50.2% no-repeat;
-  animation: shutters 0.42s 0.62s cubic-bezier(0.6, 0, 0.2, 1) both;
-}
-.power::after {
-  inset: calc(50% - 2px) 0 auto;
-  height: 4px;
-  background: #fff;
+  left: calc(50% - 4px);
+  top: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  box-shadow: 0 0 26px 8px #bfe6ff;
-  animation: line 0.95s 0.1s both;
+  background: #ff3b20;
+  box-shadow: 0 0 18px 4px #ff3b20a0;
+  animation: standby 1.4s ease-in-out infinite alternate;
 }
-@keyframes power {
-  0%,
-  66% {
-    background: #dff1ff00;
-  }
-  72% {
-    background: #dff1ff59;
-  }
-  80% {
-    background: #06050959;
-  }
-  100% {
-    background: #06050900;
+@keyframes standby {
+  from {
+    opacity: 0.25;
   }
 }
-@keyframes shutters {
-  to {
-    background-size:
-      100% 0,
-      100% 0;
+.booting :is(.top, .dock, .vinyl, .arrow, .plates) {
+  visibility: hidden !important;
+}
+.booting {
+  cursor: pointer;
+}
+.entering .id h1 {
+  animation:
+    title-in 0.7s cubic-bezier(0.1, 0.9, 0.2, 1) both,
+    split 0.5s 0.15s steps(6) both;
+}
+.entering .id p {
+  animation: from-left 0.6s 0.18s cubic-bezier(0.1, 0.9, 0.2, 1) both;
+}
+.entering .corner {
+  animation: from-top 0.55s 0.25s cubic-bezier(0.1, 0.9, 0.2, 1) both;
+}
+.entering .dock {
+  animation: from-below 0.55s 0.1s cubic-bezier(0.1, 0.9, 0.2, 1) both;
+}
+.entering .dock button {
+  animation: pop-up 0.5s calc(0.24s + var(--n, 0) * 0.06s) cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+.entering .dock button:nth-child(2) {
+  --n: 1;
+}
+.entering .dock button:nth-child(3) {
+  --n: 2;
+}
+.entering .dock button:nth-child(4) {
+  --n: 3;
+}
+.entering .dock button:nth-child(5) {
+  --n: 4;
+}
+.entering .vinyl .disc {
+  animation: roll-in 0.85s 0.35s cubic-bezier(0.15, 0.85, 0.25, 1) both;
+}
+.entering .arrow {
+  animation: appear 0.4s 0.7s both;
+}
+@keyframes title-in {
+  from {
+    transform: skewX(-9deg) translateX(-110%);
   }
 }
-@keyframes line {
-  0% {
-    transform: scaleX(0);
+@keyframes from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-60px);
   }
-  12% {
-    transform: scaleX(0.02);
+}
+@keyframes from-top {
+  from {
+    transform: translateY(-100px);
   }
-  48% {
-    transform: scaleX(1);
+}
+@keyframes from-below {
+  from {
+    transform: translateY(110%);
   }
-  62% {
-    transform: scale(1, 1.6);
-    opacity: 1;
+}
+@keyframes pop-up {
+  from {
+    opacity: 0;
+    translate: 0 50px;
   }
-  100% {
-    transform: scale(1, 30);
+}
+@keyframes roll-in {
+  from {
+    translate: -180px;
+    rotate: -400deg;
+  }
+}
+@keyframes appear {
+  from {
     opacity: 0;
   }
 }
@@ -1068,179 +1103,174 @@ h1:focus {
   opacity: 0.6;
 }
 
-/* Now playing: a small TV with a record player built into its control panel */
-.deck {
-  --body: #e8e2d4;
-  position: fixed;
-  z-index: 3;
-  width: 220px;
-  padding: 10px 10px 12px;
-  display: grid;
-  grid-template-columns: 54px 1fr;
-  gap: 10px;
-  align-items: center;
-  color: #17141f;
-  background: linear-gradient(#fbf7ec, var(--body) 12% 80%, #bdb5a3);
-  border-radius: 18px 18px 14px 14px;
-  box-shadow:
-    inset 0 0 0 1.5px #fffb,
-    inset 0 -5px 8px #7a705c66,
-    0 0 0 2.5px #17141f,
-    0 18px 26px #0009;
-}
-/* Feet */
-.deck::before,
-.deck::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  bottom: -9px;
-  width: 26px;
-  height: 12px;
-  background: #17141f;
-  border-radius: 0 0 5px 5px;
-}
-.deck::before {
-  left: 26px;
-}
-.deck::after {
-  right: 26px;
-}
-.screen {
-  grid-column: 1 / -1;
-  position: relative;
-  height: 200px;
-  overflow: hidden;
-  border-radius: 14px;
-  background: #000;
-  box-shadow: 0 0 0 4px #24212c;
-}
-.deck iframe {
-  display: block;
-  width: 200px;
-  height: 200px;
-  border: 0;
-}
-.deck .disc {
-  position: relative;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle, #17141f 0 5%, #f5dc0a 6% 34%, #0000 35%),
-    conic-gradient(#0000 0 8%, #fff5 13%, #0000 18% 58%, #fff5 63%, #0000 68%),
-    repeating-radial-gradient(circle, #0b0a10 0 2px, #2a2536 3px 4px);
-  box-shadow: 0 0 0 3px #a79f8d;
-  animation: spin 1.8s linear infinite paused;
-}
-/* A mark on the label, so the turning shows */
-.deck .disc::after {
-  content: '';
-  position: absolute;
-  left: 42%;
-  top: 36%;
-  width: 16%;
-  height: 7%;
-  background: #ff5a1f;
-}
-.spinning .disc {
-  animation-play-state: running;
-}
 @keyframes spin {
   to {
     transform: rotate(1turn);
   }
 }
-.credit {
+
+/* 60% Daily plays on a little click-wheel music player tucked into the corner. Its screen is
+   the 200px video, the smallest YouTube allows. */
+.ipod {
+  --wheel: 88px;
+  position: fixed;
+  z-index: 5;
+  left: 12px;
+  bottom: 10px;
+  width: 216px;
+  padding: 8px;
   display: grid;
-  line-height: 1.3;
-  font-size: 0.875rem;
+  justify-items: center;
+  color: #17141f;
+  background: linear-gradient(100deg, #fff, #f1f1f4 30% 70%, #d3d3da);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 0 0 1px #fff,
+    inset 0 -3px 5px #9a9aa866,
+    0 0 0 2px #8d8d99,
+    0 14px 24px #000a;
+  animation: ipod-in 0.45s cubic-bezier(0.15, 0.9, 0.25, 1.1) both;
 }
-.credit b {
-  font-size: 0.95rem;
+@keyframes ipod-in {
+  from {
+    transform: translateY(110%) rotate(-6deg);
+  }
 }
-.credit [role='status'] {
-  color: #a8320a;
-  font-weight: 600;
+.ipod iframe {
+  display: block;
+  width: 200px;
+  height: 200px;
+  border: 0;
+  background: #000;
+  border-radius: 0 0 6px 6px;
 }
-.eject {
-  grid-column: 1 / -1;
-  min-height: 34px;
-  font-weight: 600;
-  font-size: 0.875rem;
-  color: #fff;
-  background: #17141f;
-  border-radius: 8px;
+.now {
+  width: 200px;
+  height: 24px;
+  padding: 0 7px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  background: linear-gradient(#dfeaf2, #b9cbd9);
+  border-radius: 6px 6px 0 0;
 }
-.eject:hover {
-  background: #3a3548;
+.now [role='status'] {
+  position: absolute;
+  clip-path: inset(50%);
 }
-/* Each kind of page has a quiet corner for it */
-.app[data-k='city'] .deck {
-  left: 1.4rem;
-  bottom: calc(var(--dock) + 14px);
+.now b {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.app[data-k='hollow'] .deck {
-  left: 4.6rem;
-  bottom: calc(var(--dock) + 14px);
+.now a {
+  margin-left: auto;
 }
-.app[data-k='room'] .deck {
-  left: 1.4rem;
-  top: 5rem;
+.wheel {
+  position: relative;
+  width: var(--wheel);
+  height: var(--wheel);
+  margin-top: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #0000 60%, #0000000f), #d9d9e0;
+  box-shadow: inset 0 0 0 1px #b9b9c4;
 }
-.app[data-k='tv'] .deck {
-  right: 1.4rem;
-  bottom: calc(var(--dock) + 14px);
+.wheel button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #4a4757;
+  border-radius: 10px;
+}
+.wheel button:hover {
+  color: #000;
+}
+.wheel .menu {
+  inset: 0 22% auto;
+  height: 31%;
+}
+.wheel .last {
+  inset: 28% auto 28% 0;
+  width: 31%;
+}
+.wheel .skip {
+  inset: 28% 0 28% auto;
+  width: 31%;
+}
+.wheel .hit {
+  inset: 31%;
+  color: #17141f;
+  border-radius: 50%;
+  background: linear-gradient(#fff, #ececf1);
+  box-shadow: 0 0 0 1px #b9b9c4;
+}
+.wheel .hit:active {
+  background: #d9d9e0;
 }
 @media (min-width: 821px) {
-  .music .copy.proj {
-    width: auto;
-    right: calc(220px + 3rem);
+  .music .dock {
+    padding-left: 262px;
   }
-  .music .copy.proj .lead {
-    font-size: 1.6rem;
+  .music .copy.home {
+    bottom: calc(var(--dock) + 264px);
   }
-}
-@media (min-width: 821px) and (max-height: 780px) {
-  .music[data-k='room'] .arrow,
   .music .copy.home .lead {
     display: none;
   }
-  .music[data-k='tv'] .arrow {
-    top: 190px;
+}
+@media (min-width: 821px) and (max-height: 780px) {
+  .ipod {
+    --wheel: 78px;
+    bottom: 6px;
   }
 }
-/* On phones it is a wide set standing above the dock, and the page moves up to make room */
+/* On phones it lies on its side above the dock, and the page moves up to make room */
 @media (max-width: 820px) {
   .music {
-    --strip: 266px;
+    --strip: 228px;
     --dock: calc(78px + var(--strip));
   }
   .music .dock {
     height: 78px;
   }
-  .app[data-k] .deck {
-    inset: auto 0.75rem 89px;
+  .ipod {
+    --wheel: min(118px, calc(100vw - 246px));
+    inset: auto 0 86px;
     margin: 0 auto;
-    width: auto;
-    max-width: 440px;
-    height: calc(var(--strip) - 18px);
-    padding: 9px 14px 9px 10px;
-    grid-template-columns: 200px 1fr;
-    grid-template-rows: 1fr auto auto;
-    gap: 8px 14px;
+    width: calc(var(--wheel) + 232px);
+    grid-template: 1fr auto / 200px 1fr;
+    column-gap: 8px;
   }
-  .deck .screen {
-    grid-column: 1;
-    grid-row: 1 / -1;
+  .ipod iframe {
+    grid-row: 1 / 3;
+    border-radius: 8px;
   }
-  .eject {
-    grid-column: 2;
-    min-height: 44px;
+  .now {
+    grid-area: 1 / 2;
+    width: 100%;
+    height: auto;
+    padding: 6px 4px 0;
+    display: grid;
+    align-content: center;
+    gap: 2px;
+    font-size: 0.8rem;
+    line-height: 1.25;
+    white-space: normal;
+    text-align: center;
+    background: none;
   }
-  .deck > .disc {
-    width: 76px;
-    align-self: end;
-    justify-self: center;
+  .now a {
+    margin: 0;
+  }
+  .wheel {
+    margin: 0;
+  }
+  .music .id p {
+    display: none;
   }
   .music .panel {
     top: 32%;
@@ -1253,12 +1283,8 @@ h1:focus {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .deck .disc,
   .vinyl .disc span {
     animation: none;
-  }
-  .vinyl .song {
-    transition: none;
   }
 }
 

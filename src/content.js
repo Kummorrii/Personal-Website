@@ -45,11 +45,7 @@ export const pages = [
     accent: '#FF8A2B',
     art: img('asa.webp'),
     lead: '“Asa ta padulong?” A Cebu trip planner that takes you the longest way.',
-    points: [
-      'Live map search and routing',
-      'Traffic that keeps changing and sends you elsewhere',
-      'CAPTCHA challenges to slow you down',
-    ],
+    points: ['Live map search and routing', 'Traffic that keeps changing and sends you elsewhere', 'CAPTCHA challenges to slow you down'],
     tools: ['React', 'JavaScript', 'Live maps'],
     note: '3rd place, Malfunction 2026. I led the team and development.',
     links: [
@@ -91,7 +87,16 @@ export const pages = [
     note: 'Team project, 2026',
     links: [['View code', `${GITHUB}Miksz29/game`]],
   },
-  { id: 'about', kind: 'room', name: 'About me', title: 'About me', color: '#F5DC0A', text: INK, titleColor: INK, lead: 'Pick a TV to find out more.' },
+  {
+    id: 'about',
+    kind: 'room',
+    name: 'About me',
+    title: 'About me',
+    color: '#F5DC0A',
+    text: INK,
+    titleColor: INK,
+    lead: 'Pick a TV to find out more.',
+  },
   {
     id: 'me',
     kind: 'tv',
@@ -165,13 +170,6 @@ export const pages = [
       'Anime, manga, and manhwa',
       'Ricing Linux until it looks just right',
     ],
-    // Official uploads from the Zenless Zone Zero channel
-    tracks: [
-      { name: 'Come Alive', video: 'zR3z8GtJB5A' },
-      { name: 'Prophecy', video: 'koRIZaziHnw' },
-      { name: '1% Battery Girl', video: 'AkWvzeXDUxY' },
-      { name: 'DAMIDAMI', video: 'NCzUV95VIEI' },
-    ],
     links: [['See the game I worked on', '#game-jam']],
   },
   {
@@ -201,7 +199,11 @@ export const tvPhotos = {
   hackathon: [1, 2, 3, 4].map((n) => img(`hackathon-${n}.webp`)),
 };
 
-export const pageFromHash = (hash) => Math.max(0, pages.findIndex((p) => p.id === hash.replace('#', '')));
+export const pageFromHash = (hash) =>
+  Math.max(
+    0,
+    pages.findIndex((p) => p.id === hash.replace('#', '')),
+  );
 export const parentOf = (page) => (pages[page].kind === 'tv' ? ROOM : 0);
 
 // Which page the side arrows lead to, or -1 for no arrow
@@ -212,3 +214,9 @@ export function neighbour(page, direction) {
   const group = kind === 'hollow' ? HOLLOWS : TVS;
   return group[(group.indexOf(page) + direction + group.length) % group.length];
 }
+
+// Background music: official uploads on the artist's own YouTube channel ("Sān-Z - Topic")
+export const songs = [
+  { name: '60% Daily: Freedom', artist: 'Sān-Z, Zenless Zone Zero', video: 'b65t8gwbZcQ' },
+  { name: '60% Daily', artist: 'Sān-Z, Zenless Zone Zero', video: 'fg9RT-sCwJA' },
+];

@@ -17,7 +17,7 @@ const start = async (hash = '') => {
   const view = render(
     <StrictMode>
       <App />
-    </StrictMode>
+    </StrictMode>,
   );
   await waitFor(() => expect(createWorld).toHaveBeenCalled());
   await act(async () => {});
@@ -28,8 +28,17 @@ const dock = (name) => screen.getAllByRole('button', { name }).find((el) => el.c
 beforeEach(() => {
   still = false;
   window.matchMedia = () => ({ matches: still });
-  world = { setPage: jest.fn(), dive: jest.fn(), hover: jest.fn(), dispose: jest.fn() };
-  sound = { remembered: () => false, connect: jest.fn(), toggle: jest.fn(), play: jest.fn(), scene: jest.fn(), dive: jest.fn(), hold: jest.fn(), dispose: jest.fn() };
+  world = { setPage: jest.fn(), setStrip: jest.fn(), dive: jest.fn(), hover: jest.fn(), dispose: jest.fn() };
+  sound = {
+    remembered: () => false,
+    connect: jest.fn(),
+    toggle: jest.fn(),
+    play: jest.fn(),
+    scene: jest.fn(),
+    dive: jest.fn(),
+    backup: jest.fn(),
+    dispose: jest.fn(),
+  };
   createWorld.mockReset().mockReturnValue(world);
   createSound.mockReset().mockReturnValue(sound);
 });
@@ -111,20 +120,42 @@ test('sound stays off until the visitor asks for it', async () => {
   expect(sound.toggle).toHaveBeenCalledWith(true);
 });
 
-test('plays an official song, pausing the site music until it is closed', async () => {
-  await start('#off-the-clock');
+test('streams 60% Daily with credit once sound is on, and stops when it is off', async () => {
+  await start();
+  const youtube = (info) =>
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: 'https://www.youtube-nocookie.com',
+          source: document.querySelector('iframe').contentWindow,
+          data: JSON.stringify({ event: 'infoDelivery', info }),
+        }),
+      );
+    });
   expect(document.querySelector('iframe')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Prophecy' }));
-  expect(screen.getByTitle('Prophecy, Zenless Zone Zero').src).toContain('/embed/koRIZaziHnw');
-  expect(sound.hold).toHaveBeenLastCalledWith(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Close player' }));
-  expect(document.querySelector('iframe')).not.toBeInTheDocument();
-  expect(sound.hold).toHaveBeenLastCalledWith(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Sound' }));
+  expect(document.querySelector('iframe').src).toContain('/embed/b65t8gwbZcQ');
+  expect(document.querySelector('iframe').src).toContain('loop=1');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Come Alive' }));
-  fireEvent.keyDown(window, { key: 'Escape' });
+  youtube({ playerState: 1, videoData: { video_id: 'fg9RT-sCwJA' } });
+  expect(screen.getByText('Playing now')).toBeInTheDocument();
+  expect(screen.getByText('60% Daily')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Sān-Z, Zenless Zone Zero' }).href).toContain('fg9RT-sCwJA');
+  expect(sound.backup).not.toHaveBeenCalledWith(true);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Sound' }));
   expect(document.querySelector('iframe')).not.toBeInTheDocument();
-  expect(sound.hold).toHaveBeenLastCalledWith(false);
+});
+
+test('plays the original soundtrack when YouTube cannot be reached', async () => {
+  await start();
+  jest.useFakeTimers();
+  fireEvent.click(screen.getByRole('button', { name: 'Sound' }));
+  act(() => jest.advanceTimersByTime(10000));
+  jest.useRealTimers();
+  expect(document.querySelector('iframe')).not.toBeInTheDocument();
+  expect(screen.getByText('Site soundtrack')).toBeInTheDocument();
+  expect(sound.backup).toHaveBeenLastCalledWith(true);
 });
 
 test('every page has a working address and arrows that lead somewhere', () => {

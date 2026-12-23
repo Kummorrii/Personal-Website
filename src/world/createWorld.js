@@ -10,6 +10,7 @@ const roomTextTop = () => document.querySelector('.copy.home')?.offsetTop ?? win
 // and the TV room. React decides which page is open; this draws it and reports what was
 // hovered or clicked.
 //   setPage(page)    move to a page
+//   setStrip(px)     keep a strip above the dock clear on phones
 //   dive(page, done) fly the camera into a hollow, then call done()
 //   hover(index)     light up a hollow, or -1 for none
 export function createWorld({ host, tag, plates, page, still, onPick, onHover, onFail }) {
@@ -855,7 +856,8 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     U = 100,
     UT = 100,
     W = 1,
-    H = 1;
+    H = 1,
+    strip = 0; // On phones the music player takes a strip above the dock
   const dockH = () => (small() ? 78 : H <= 780 ? 84 : 96);
   function pose(jump) {
     const m = small(),
@@ -892,7 +894,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
     if (k === 'room' || k === 'tv') {
       UT = full;
       vxT = 0;
-      flT = m ? (k === 'tv' ? H - 392 : H - roomTextTop() + 14) : dockH() + 26;
+      flT = m ? (k === 'tv' ? H - (strip > 100 ? 334 : 392) : H - roomTextTop() + 14) : dockH() + 26;
     } else {
       UT = m ? W / 20 : full * 0.41;
       const cx = m ? 0 : 1.75,
@@ -908,7 +910,8 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
   }
   function size() {
     W = window.innerWidth;
-    H = window.innerHeight;
+    H = window.innerHeight - (small() ? strip : 0);
+    R.domElement.style.height = `${H}px`;
     R.setSize(W, H, false);
     cam.aspect = W / H;
     pose(true);
@@ -1182,6 +1185,11 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
   frame = requestAnimationFrame(loop);
   const world = {
     setPage,
+    setStrip(height) {
+      if (height === strip) return;
+      strip = height;
+      size();
+    },
     dive: startDive,
     hover(i) {
       hh = i;

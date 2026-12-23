@@ -27,7 +27,7 @@ const Points = ({ items }) => (
 );
 
 // The text for whichever page is open
-export default function Info({ page, late, track, onPick, onHover, onTrack }) {
+export default function Info({ page, late, onPick, onHover }) {
   const p = pages[page];
 
   if (p.kind === 'hollow') {
@@ -75,22 +75,6 @@ export default function Info({ page, late, track, onPick, onHover, onTrack }) {
           {p.lead}
         </p>
         <Points items={p.points} />
-        {p.tracks && (
-          <div className="tracks" style={{ '--i': 3 }} role="group" aria-labelledby="tracks-title">
-            <p id="tracks-title">My favorite ZZZ songs</p>
-            {p.tracks.map((song) => (
-              <button
-                key={song.video}
-                type="button"
-                aria-pressed={track === song}
-                onClick={() => onTrack(track === song ? null : song)}
-                onPointerEnter={onHover}
-              >
-                {song.name}
-              </button>
-            ))}
-          </div>
-        )}
         <Actions links={p.links} />
       </section>
     );

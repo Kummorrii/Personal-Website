@@ -717,118 +717,165 @@ const crt = (len, d) => {
     );
   };
 };
+// Everything is an old television: knobs, relays, static, mains buzz and tubes warming up
+const mains = (len, gain = 1) => {
+  // 60Hz hum with a rough edge
+  const f = new SVF();
+  return (t) => {
+    const s = Math.sin(TAU * 60 * t) * 0.5 + Math.tanh(Math.sin(TAU * 120 * t) * 5) * 0.4 + saw((180 * t) % 1, 180 / SR) * 0.25;
+    return (s * 0.6 + f.run(s, 1700, 2).bp * 0.6) * gain * Math.min(1, t * 90) * clamp01((len - t) * 25);
+  };
+};
+const shaped = (sound, shape) => (t) => sound(t) * shape(t);
+const knob = (x, t, g = 1, pitch = 1) => {
+  // Ka-chunk: a plastic click, then the contact landing
+  x.put(t, 0.03, drum.hat(260), 0.3 * g);
+  x.put(t, 0.05, tone(1900 * pitch, 130, 2), 0.32 * g);
+  x.put(t + 0.022, 0.09, drum.kick(0.05, 300 * pitch), 0.6 * g);
+  x.put(t + 0.022, 0.06, drum.rim(), 0.55 * g);
+};
+const channel = (x, t, len, f, g = 1) => {
+  // A slice of another station: static with a trace of sound behind it
+  x.put(t, len, crt(len, 5), 0.55 * g);
+  x.put(t, len, (s) => Math.sign(Math.sin(TAU * f * s)) * 0.07 * g * clamp01((len - s) * 60) * Math.min(1, s * 300));
+};
+const whistle = (f0, f1, len) => {
+  let p = 0;
+  return (t) => {
+    p += (f0 * (f1 / f0) ** clamp01(t / len)) / SR;
+    return Math.sin(TAU * p) * Math.sin(Math.PI * clamp01(t / len)) ** 0.6;
+  };
+};
 const SFX = {
-  tick: [
-    0.09,
-    (x) => {
-      x.put(0, 0.05, drum.rim(), 0.34);
-      x.put(0, 0.08, tone(1480, 60, 2.2), 0.3);
-      x.put(0, 0.02, drum.hat(300), 0.3);
-    },
-  ],
+  tick: [0.1, (x) => knob(x, 0, 0.7, 1.15)],
   select: [
-    0.42,
+    0.4,
     (x) => {
-      x.put(0, 0.12, drum.kick(0.08, 320), 0.75);
-      x.put(0, 0.05, drum.snare(0.03, 320), 0.6);
-      x.put(0.05, 0.12, drum.clap(), 0.3);
-      x.put(0.05, 0.2, brass(65, 0.1), 0.35);
-      x.put(0, 0.3, tone(hz(77), 16, 1.6), 0.36, -0.2);
-      x.put(0.055, 0.34, tone(hz(84), 12, 1.6), 0.36, 0.2);
+      knob(x, 0);
+      channel(x, 0.05, 0.13, 440);
+      knob(x, 0.18, 0.8, 1.2);
+      x.put(0.2, 0.16, mains(0.16), 0.22);
     },
   ],
   back: [
-    0.34,
+    0.36,
     (x) => {
-      x.put(0, 0.14, drum.kick(0.09, 200), 0.7);
-      x.put(0, 0.05, drum.snare(0.03, 220), 0.55);
-      x.put(0, 0.2, tone(hz(77), 20, 1.4), 0.32, 0.2);
-      x.put(0.055, 0.26, tone(hz(68), 15, 1.4), 0.36, -0.2);
+      knob(x, 0, 1, 0.8);
+      channel(x, 0.05, 0.2, 260);
+      x.put(0.05, 0.25, whistle(1500, 240, 0.25), 0.12);
     },
   ],
   dive: [
     2.1,
     (x) => {
-      // Pull in for 0.6s, then land
-      const s = sweep(260, 5200, 0.6, 1.3, 1.7);
-      x.put(0, 0.62, (t) => s(t) * (t / 0.6) ** 2 * clamp01((0.62 - t) * 60) * 1.7);
-      let p = 0;
-      x.put(0, 0.6, (t) => {
-        p += (70 + 520 * (t / 0.6) ** 3) / SR;
-        return Math.sin(p * TAU) * (t / 0.6) ** 2 * 0.28 * clamp01((0.6 - t) * 60);
-      });
-      x.put(0, 0.05, drum.snare(0.03, 320), 0.4);
-      x.put(0.6, 1.2, sub(29, 0.55, 53), 0.95);
-      x.put(0.6, 0.5, drum.kick(0.4, 260), 0.7);
-      x.put(0.6, 0.9, crt(0.9, 7), 0.4);
-      x.put(0.6, 0.6, drum.clap(), 0.5);
-      x.put(0.66, 0.5, growl(41, 0.42, 5, 'o', 'a'), 0.5);
-      [65, 72, 79, 84].forEach((m, i) => x.put(0.62 + i * 0.045, 1.3, bell(m), 0.15, (i - 1.5) * 0.45));
+      // Static swells for 0.6s, then the tube slams on
+      const s = sweep(300, 5200, 0.6, 1, 1.6);
+      knob(x, 0);
+      x.put(0, 0.62, (t) => s(t) * (t / 0.6) ** 1.6 * clamp01((0.62 - t) * 60) * 1.7);
+      x.put(
+        0,
+        0.6,
+        shaped(mains(0.6), (t) => (t / 0.6) ** 2),
+        0.5,
+      );
+      [0.18, 0.32, 0.43, 0.51].forEach((t, i) => channel(x, t, 0.06, 300 + i * 170, 0.7));
+      x.put(0.6, 0.5, drum.kick(0.4, 240), 0.95);
+      x.put(
+        0.6,
+        1.1,
+        shaped(mains(1.1), (t) => Math.exp(-t * 3.2) * (1 + 0.5 * Math.sin(TAU * 7 * t))),
+        0.75,
+      );
+      x.put(0.6, 1.2, crt(1.2, 4), 0.6);
+      x.put(0.62, 0.9, whistle(2600, 5200, 0.9), 0.035);
     },
   ],
   surface: [
-    1.1,
+    1,
     (x) => {
-      const s = sweep(4200, 240, 0.75, 1.1, 0.7);
-      x.put(0, 0.85, (t) => s(t) * Math.exp(-t * 3.4) * Math.min(1, t * 30) * 1.4);
-      let p = 0;
-      x.put(0, 0.7, (t) => {
-        p += (60 + 380 * Math.exp(-t * 7)) / SR;
-        return Math.sin(p * TAU) * Math.exp(-t * 5) * 0.45;
-      });
-      [77, 72, 65].forEach((m, i) => x.put(0.05 + i * 0.06, 0.9, bell(m), 0.12, (1 - i) * 0.4));
+      // Switched off: the picture collapses to a dot
+      knob(x, 0, 1, 0.8);
+      x.put(0.03, 0.4, crt(0.4, 9), 0.6);
+      x.put(0.03, 0.6, whistle(4200, 110, 0.6), 0.2);
+      x.put(
+        0.05,
+        0.6,
+        shaped(mains(0.6), (t) => Math.exp(-t * 7)),
+        0.5,
+      );
+      for (let i = 0; i < 9; i++) x.put(0.35 + rnd() * 0.5, 0.01, drum.hat(500), 0.12);
     },
   ],
   warp: [
-    0.75,
+    0.62,
     (x) => {
-      x.put(0, 0.35, crt(0.35, 9), 0.55);
-      const s = sweep(700, 4200, 0.28, 1.2);
-      x.put(0, 0.45, (t) => s(t) * Math.sin(Math.min(1, t / 0.45) * Math.PI) * 1.1);
-      x.put(0.05, 0.5, sub(41, 0.12, 53), 0.55);
-      x.put(0.04, 0.3, growl(53, 0.2, 7, 'e', 'i'), 0.34);
-      x.put(0.02, 0.5, bell(77), 0.13);
+      knob(x, 0);
+      channel(x, 0.04, 0.12, 520);
+      knob(x, 0.16, 0.9, 1.1);
+      channel(x, 0.2, 0.3, 330);
+      x.put(
+        0.2,
+        0.36,
+        shaped(mains(0.36), (t) => Math.exp(-t * 7)),
+        0.45,
+      );
     },
   ],
   wipe: [
     0.8,
     (x) => {
-      const s = sweep(900, 6200, 0.42, 1, 1.2);
-      let k;
-      x.put(0, 0.6, (t) => {
-        k = Math.sin(clamp01(t / 0.6) * Math.PI) ** 2;
-        const v = s(t) * k * 1.4;
-        return [v * (1 - t / 0.8), v * (0.25 + t / 0.8)];
+      // Flicking through the channels until one sticks
+      [0, 0.11, 0.21, 0.3, 0.38].forEach((t, i) => {
+        knob(x, t, 0.8, 0.9 + i * 0.07);
+        channel(x, t + 0.03, 0.07, [350, 610, 240, 800, 470][i], 0.9);
       });
-      x.put(0.44, 0.3, drum.kick(0.14, 130), 0.6);
-      x.put(0.44, 0.3, drum.clap(), 0.45);
-      x.put(0.44, 0.25, brass(65, 0.12), 0.3);
+      knob(x, 0.47, 1.1, 0.8);
+      x.put(0.49, 0.28, crt(0.28, 11), 0.5);
+      x.put(
+        0.49,
+        0.28,
+        shaped(mains(0.28), (t) => Math.exp(-t * 8)),
+        0.45,
+      );
     },
   ],
   tv: [
-    0.7,
+    0.9,
     (x) => {
-      x.put(0, 0.05, drum.rim(), 0.8);
-      x.put(0.004, 0.25, drum.kick(0.12, 190), 0.65);
-      x.put(0.03, 0.5, crt(0.5, 8), 0.6);
-      x.put(0.03, 0.4, (t) => Math.sin(TAU * (5200 + 1800 * Math.min(1, t * 6)) * t) * Math.exp(-t * 11) * 0.05);
+      // Power on: relay, degauss thrum, static clearing
+      knob(x, 0, 1.2, 0.85);
+      x.put(
+        0.05,
+        0.7,
+        shaped(mains(0.7), (t) => Math.exp(-t * 5) * (1 + 0.6 * Math.sin(TAU * 11 * t))),
+        0.85,
+      );
+      x.put(0.08, 0.7, crt(0.7, 5.5), 0.55);
+      x.put(0.05, 0.6, whistle(900, 5600, 0.6), 0.04);
     },
   ],
   fuzz: [
-    0.2,
+    0.24,
     (x) => {
-      x.put(0, 0.19, crt(0.19, 17), 0.42);
-      x.put(0, 0.03, drum.rim(), 0.2);
+      x.put(0, 0.23, mains(0.23), 0.4);
+      x.put(0, 0.22, crt(0.22, 12), 0.35);
     },
   ],
   on: [
-    1.3,
+    1.2,
     (x) => {
-      [65, 68, 72, 79].forEach((m, i) => {
-        x.put(i * 0.075, 1.1, bell(m), 0.22, (i - 1.5) * 0.4);
-      });
-      x.put(0, 0.3, drum.kick(0.18, 150), 0.6);
-      x.put(0.225, 0.8, sub(41, 0.3), 0.4);
+      knob(x, 0, 1.2, 0.85);
+      x.put(
+        0.06,
+        1.05,
+        shaped(mains(1.05), (t) => Math.exp(-t * 3.5) * (1 + 0.6 * Math.sin(TAU * 9 * t))),
+        0.75,
+      );
+      x.put(0.12, 0.35, crt(0.35, 5), 0.5);
+      knob(x, 0.45, 0.9, 1.1);
+      channel(x, 0.48, 0.12, 440);
+      knob(x, 0.6, 0.9, 1.2);
+      x.put(0.62, 0.5, crt(0.5, 9), 0.4);
     },
   ],
 };

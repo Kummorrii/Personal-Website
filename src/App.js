@@ -5,12 +5,15 @@ import { createSound } from './audio/sound';
 import BigTitle from './components/BigTitle';
 import Info from './components/Info';
 import Nameplate, { plateClass } from './components/Nameplate';
-import TrackPlayer from './components/TrackPlayer';
-import { HOLLOWS, ROOM, neighbour, pageFromHash, pages, parentOf, profile } from './content';
+import NowPlaying from './components/NowPlaying';
+import { HOLLOWS, ROOM, neighbour, pageFromHash, pages, parentOf, profile, songs } from './content';
 
 const INK = '#17141F';
 const kindOf = (page) => pages[page].kind;
 const isTvKind = (kind) => kind === 'room' || kind === 'tv';
+// Height of the music player on phones; matches --strip in App.css
+const STRIP = 212;
+const BACKUP_STRIP = 60;
 const prefersStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const Arrow = ({ to, direction, onClick }) =>
@@ -27,7 +30,7 @@ export default function App() {
   const [diving, setDiving] = useState(false);
   const [flat, setFlat] = useState(false); // No 3D available: show a plain version instead
   const [soundOn, setSoundOn] = useState(false);
-  const [track, setTrack] = useState(null); // The ZZZ song being played, if any
+  const [music, setMusic] = useState(false); // Waits for a click, like all sound in browsers
   const { page, from } = view;
   const p = pages[page];
   const kind = p.kind;
@@ -37,6 +40,7 @@ export default function App() {
   const busy = useRef(false);
   const queued = useRef(null);
   const sound = useRef(null);
+  const wokeAt = useRef(0);
   const host = useRef(null);
   const tag = useRef(null);
   const plates = useRef([]);
@@ -46,7 +50,10 @@ export default function App() {
   useEffect(() => {
     const player = createSound();
     sound.current = player;
-    player.connect();
+    player.connect(() => {
+      wokeAt.current = Date.now();
+      setMusic(true);
+    });
     setSoundOn(player.remembered());
     return () => player.dispose();
   }, []);
@@ -54,14 +61,20 @@ export default function App() {
   const play = useCallback((name) => sound.current?.play(name), []);
   const tick = useCallback(() => play('tick'), [play]);
   const toggleSound = () => {
+    // A returning visitor's first click wakes the sound, so don't let that same click turn it off
+    if (soundOn && Date.now() - wokeAt.current < 400) return;
     setSoundOn(!soundOn);
+    setMusic(!soundOn);
     sound.current?.toggle(!soundOn);
   };
 
-  // Don't play two songs at once
-  useEffect(() => {
-    sound.current?.hold(track !== null);
-  }, [track]);
+  const [backup, setBackup] = useState(false); // YouTube is unavailable
+  const playBackup = useCallback((on) => {
+    setBackup(on);
+    sound.current?.backup(on);
+  }, []);
+  const strip = music ? (backup ? BACKUP_STRIP : STRIP) : 0;
+  const stripRef = useRef(strip);
 
   // ---------- Getting around ----------
   const arrive = useCallback(
@@ -79,7 +92,6 @@ export default function App() {
       sound.current?.scene(now);
       pageRef.current = next;
       moveFocus.current = true;
-      setTrack(null);
       setView({ page: next, from: previous });
       if (!quiet) window.history.pushState(null, '', next ? `#${pages[next].id}` : window.location.pathname + window.location.search);
     },
@@ -166,6 +178,7 @@ export default function App() {
           onHover: (thing) => play(thing === 'tv' ? 'fuzz' : 'tick'),
           onFail: giveUp,
         });
+        world.current.setStrip(stripRef.current);
       })
       .catch(giveUp);
     return () => {
@@ -174,6 +187,11 @@ export default function App() {
       world.current = null;
     };
   }, [go, play]);
+
+  useLayoutEffect(() => {
+    stripRef.current = strip;
+    world.current?.setStrip(strip);
+  }, [strip]);
 
   useLayoutEffect(() => {
     sound.current?.scene(kindOf(page));
@@ -198,7 +216,11 @@ export default function App() {
   };
 
   return (
-    <div className={`app ${diving ? 'diving' : ''} ${flat ? 'flat' : ''} ${track ? 'playing' : ''}`} data-k={kind} style={colors || undefined}>
+    <div
+      className={`app ${diving ? 'diving' : ''} ${flat ? 'flat' : ''} ${music ? 'music' : ''} ${backup ? 'on-backup' : ''}`}
+      data-k={kind}
+      style={colors || undefined}
+    >
       {slideIn && <div className="bg" key={`bg${from}`} style={{ '--b': pages[from].color }} />}
       {tv && <div className={slideIn ? 'bg in' : 'bg'} key={`bg${page}`} style={{ '--b': p.color }} />}
       {tv && <BigTitle key={page}>{p.title}</BigTitle>}
@@ -276,17 +298,9 @@ export default function App() {
             </button>
           ))}
         </div>
-        <Info
-          key={page}
-          page={page}
-          late={from !== null && !isTvKind(kindOf(from))}
-          track={track}
-          onPick={go}
-          onHover={tick}
-          onTrack={setTrack}
-        />
-        {track && <TrackPlayer track={track} onClose={() => setTrack(null)} />}
+        <Info key={page} page={page} late={from !== null && !isTvKind(kindOf(from))} onPick={go} onHover={tick} />
       </main>
+      {music && <NowPlaying songs={songs} quiet={diving} onBackup={playBackup} />}
 
       <Arrow to={neighbour(page, -1)} direction="prev" onClick={() => go(neighbour(page, -1))} />
       <Arrow to={neighbour(page, 1)} direction="next" onClick={() => go(neighbour(page, 1))} />

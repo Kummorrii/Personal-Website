@@ -1,6 +1,7 @@
 import manifest from './manifest.json';
 
-// Music and sound effects. Nothing downloads or plays until the visitor turns sound on.
+// Sound effects, plus the site's own soundtrack as a backup for when YouTube is unavailable
+// (see NowPlaying). Nothing downloads or plays until the visitor turns sound on.
 // The three tracks are the same song at the same tempo, so they can swap places mid-bar.
 const TRACKS = { city: 'city', hollow: 'hollow', room: 'room', tv: 'room' };
 const MUSIC_VOLUME = 0.42;
@@ -28,7 +29,8 @@ export function createSound() {
   let startedAt = 0;
   let lastTick = 0;
   let disposed = false;
-  let held = false; // Music is paused while another song plays
+  let needMusic = false; // Only when the YouTube music can't play
+  let onWake;
   const players = {};
 
   const load = async (name) => {
@@ -73,6 +75,12 @@ export function createSound() {
     }
   }
 
+  const addMusic = async () => {
+    if (!needMusic) return;
+    await addTrack(track);
+    ['city', 'hollow', 'room'].forEach((name) => on && !disposed && needMusic && addTrack(name));
+  };
+
   async function addEffects() {
     try {
       const buffer = await load('sfx');
@@ -93,7 +101,7 @@ export function createSound() {
     limiter.threshold.value = -8;
     limiter.ratio.value = 8;
     music = ctx.createGain();
-    music.gain.value = held ? 0 : MUSIC_VOLUME;
+    music.gain.value = needMusic ? MUSIC_VOLUME : 0;
     muffle = ctx.createBiquadFilter();
     muffle.type = 'lowpass';
     muffle.frequency.value = 18000;
@@ -106,14 +114,14 @@ export function createSound() {
       if (!(window.AudioContext || window.webkitAudioContext)) return;
       setUp();
       const ready = addEffects();
-      addTrack(track).then(() => ['city', 'hollow', 'room'].forEach((name) => on && !disposed && addTrack(name)));
+      addMusic();
       ctx.resume();
       fade(output.gain, 1, 0.3);
       await ready;
     } else {
       ctx.resume();
       fade(output.gain, 1, 0.3);
-      addTrack(track);
+      addMusic();
     }
   }
 
@@ -136,7 +144,9 @@ export function createSound() {
   // music waits for their first one
   const wake = () => {
     stopWaiting();
-    if (on) start();
+    if (!on) return;
+    start();
+    onWake?.();
   };
   const stopWaiting = () => ['pointerup', 'keydown'].forEach((type) => window.removeEventListener(type, wake));
 
@@ -149,7 +159,8 @@ export function createSound() {
 
   return {
     remembered,
-    connect() {
+    connect(callback) {
+      onWake = callback;
       disposed = false;
       document.addEventListener('visibilitychange', onVisibility);
       if (remembered()) {
@@ -176,13 +187,15 @@ export function createSound() {
     play,
     scene(kind) {
       track = TRACKS[kind];
-      if (!ctx || !on) return;
+      if (!ctx || !on || !needMusic) return;
       addTrack(track);
       mix();
     },
-    hold(next) {
-      held = next;
-      if (ctx) fade(music.gain, held ? 0 : MUSIC_VOLUME, held ? 0.25 : 1.2);
+    backup(next) {
+      needMusic = next;
+      if (!ctx) return;
+      fade(music.gain, needMusic ? MUSIC_VOLUME : 0, needMusic ? 1.2 : 0.2);
+      if (on) addMusic();
     },
     // Muffle the music while falling into a hollow, then open it up on landing
     dive() {

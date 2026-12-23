@@ -81,13 +81,7 @@ export function createIntro({ R, environment, ui, W, H }) {
   const desk = -0.5 - chin - 0.17;
   mesh(new RoundedBoxGeometry(0.2, 0.34, 0.05, 3, 0.02), plastic, 0, desk + 0.16, -0.1);
   mesh(new RoundedBoxGeometry(0.62, 0.022, 0.34, 3, 0.01), plastic, 0, desk + 0.011, 0);
-  const top = mesh(
-    new T.PlaneGeometry(14, 5),
-    new T.MeshStandardMaterial({ color: '#2b263b', roughness: 0.85 }),
-    0,
-    desk,
-    0.4,
-  );
+  const top = mesh(new T.PlaneGeometry(14, 5), new T.MeshStandardMaterial({ color: '#2b263b', roughness: 0.85 }), 0, desk, 0.4);
   top.rotation.x = -Math.PI / 2;
   mesh(new T.PlaneGeometry(20, 12), new T.MeshStandardMaterial({ color: '#4a4466', roughness: 0.9 }), 0, 1, -1.5);
   mesh(new RoundedBoxGeometry(1.02, 0.025, 0.34, 3, 0.012), dark, 0, desk + 0.013, 0.52);

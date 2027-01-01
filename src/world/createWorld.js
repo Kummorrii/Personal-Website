@@ -516,9 +516,10 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
       img(pages[2].art, [0.26, 0.02, 0.72, 0.8]),
       { tex: tt, crop: [0, 0, 1, 1], ar: 1 },
       img(pages[4].art, [0, 0, 0.74, 1]),
+      img(pages[5].art, [0, 0, 1, 1]),
     ],
-    inner = [0, 1, 2, 3].map((i) => () => pi[i]);
-  const hue = ['#9d7bff', '#ff8a2b', '#ff3d3d', '#4ff0b5'];
+    inner = pi.map((s) => () => s);
+  const hue = ['#9d7bff', '#ff8a2b', '#ff3d3d', '#4ff0b5', '#3da5ff'];
   const hubL = {
     big: {
       w: 17.5,
@@ -528,8 +529,9 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
       p: [
         [-3.6, -0.2, 2.75],
         [1.7, -5.6, 2.15],
-        [6.2, -2.6, 1.95],
+        [5.9, -5, 1.95],
         [2.5, 2.1, 1.6],
+        [6.5, -0.5, 1.5],
       ],
     },
     sml: {
@@ -542,16 +544,17 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
         [2.0, -3.5, 1.55],
         [-1.95, 0.1, 1.5],
         [1.75, 2.9, 1.6],
+        [-1.9, 4.3, 1.35],
       ],
     },
   };
-  const pv = [0, 1, 2, 3].map(() => new T.Vector4()),
+  const pv = hue.map(() => new T.Vector4()),
     pc = hue.map((c) => {
       const k = new T.Color(c);
       k.convertLinearToSRGB();
       return new T.Vector3(k.r, k.g, k.b);
     }),
-    ph = [0, 0, 0, 0];
+    ph = hue.map(() => 0);
   const hu = {
     P: { value: pv },
     C: { value: pc },
@@ -577,13 +580,13 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
     const m = new T.ShaderMaterial({
       uniforms: hu,
       toneMapped: false,
-      vertexShader: `attribute vec3 ip;uniform vec4 P[4];uniform float t,en,Hv[4];uniform vec3 m;uniform vec2 bt;varying vec3 w,n;varying float hh;
- void main(){vec2 c=ip.xy;float R=ip.z,h=.12+R*.42;for(int i=0;i<4;i++){float r=P[i].w,d=distance(c,vec2(P[i].x,P[i].z))/r;float f=mix(1.,.13,smoothstep(-.62,-.12,(c.y-P[i].z)/r));h+=exp(-pow((d-1.22)*2.3,2.))*(.35+R*R*2.3)*r*.62*f*(1.+Hv[i]*.35*sin(t*5.+R*20.));h*=mix(1.,.45,smoothstep(.95,.5,d)*step(P[i].z,c.y));}
+      vertexShader: `attribute vec3 ip;uniform vec4 P[${hue.length}];uniform float t,en,Hv[${hue.length}];uniform vec3 m;uniform vec2 bt;varying vec3 w,n;varying float hh;
+ void main(){vec2 c=ip.xy;float R=ip.z,h=.12+R*.42;for(int i=0;i<${hue.length};i++){float r=P[i].w,d=distance(c,vec2(P[i].x,P[i].z))/r;float f=mix(1.,.13,smoothstep(-.62,-.12,(c.y-P[i].z)/r));h+=exp(-pow((d-1.22)*2.3,2.))*(.35+R*R*2.3)*r*.62*f*(1.+Hv[i]*.35*sin(t*5.+R*20.));h*=mix(1.,.45,smoothstep(.95,.5,d)*step(P[i].z,c.y));}
  float q=distance(c,m.xy);h+=m.z*exp(-q*q*.16)*(.55+.5*sin(q*2.6-t*5.));h+=.05*sin(t*1.1+R*30.);h*=1.+.42*mix(bt.x,bt.y,step(.5,fract(R*17.)));
  float o=length(c)*.045;h*=smoothstep(o,o+.35,en*1.6);
  vec3 p=vec3(c.x+position.x*.42,(position.y+.5)*max(h,.01),c.y+position.z*.42);w=p;n=normal;hh=(position.y+.5);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-      fragmentShader: `uniform vec4 P[4];uniform vec3 C[4],m;uniform float Hv[4],en;uniform vec2 bt;varying vec3 w,n;varying float hh;
- void main(){vec3 k=n.y>.5?vec3(.175,.150,.345):abs(n.x)>.5?vec3(.055,.042,.130):vec3(.082,.064,.180);k*=.45+.55*hh;for(int i=0;i<4;i++){vec3 d=w-P[i].xyz;float s=length(d)/P[i].w;float e=exp(-max(s-.82,0.)*3.1);float a=max(0.,dot(n,-normalize(d)))*.75+.32;k+=C[i]*e*a*(.72+.6*Hv[i]+.3*(bt.x+bt.y))*en;}
+      fragmentShader: `uniform vec4 P[${hue.length}];uniform vec3 C[${hue.length}],m;uniform float Hv[${hue.length}],en;uniform vec2 bt;varying vec3 w,n;varying float hh;
+ void main(){vec3 k=n.y>.5?vec3(.175,.150,.345):abs(n.x)>.5?vec3(.055,.042,.130):vec3(.082,.064,.180);k*=.45+.55*hh;for(int i=0;i<${hue.length};i++){vec3 d=w-P[i].xyz;float s=length(d)/P[i].w;float e=exp(-max(s-.82,0.)*3.1);float a=max(0.,dot(n,-normalize(d)))*.75+.32;k+=C[i]*e*a*(.72+.6*Hv[i]+.3*(bt.x+bt.y))*en;}
  k+=vec3(.16,.13,.3)*m.z*exp(-dot(w.xz-m.xy,w.xz-m.xy)*.22)*(n.y>.5?1.:.3);
  float f=smoothstep(8.,17.,length(w.xz*vec2(.85,1.)));gl_FragColor=vec4(mix(k,vec3(.032,.024,.09),f),1.);}`,
     });
@@ -695,7 +698,7 @@ void main(){vec2 c=v*2.-1.;vec2 a=abs(c);float e=pow(pow(a.x,9.)+pow(a.y,9.),1./
     hd = new T.Vector3();
   function hubHit(x, y) {
     // Nearest hollows first, so overlapping ones pick the front one
-    return [3, 2, 0, 1].find((i) => Math.hypot(x - portals[i].x, y - portals[i].y) < portals[i].r) ?? -1;
+    return [4, 3, 2, 0, 1].find((i) => Math.hypot(x - portals[i].x, y - portals[i].y) < portals[i].r) ?? -1;
   }
   let wide = [1, 1],
     settling = true;
@@ -845,7 +848,7 @@ void main(){vec2 c=(v*2.-1.)*vec2(ar,1.);vec2 d=c-sh;float r=length(d);vec2 q=d*
   IF.renderOrder = 999;
   IS.add(IF);
   IS.add(themes[1]);
-  const deep = [{ z: 1.25, spin: 1 }, { z: 1.45, night: 1 }, { z: 0.8 }, { z: 1.18 }];
+  const deep = [{ z: 1.25, spin: 1 }, { z: 1.45, night: 1 }, { z: 0.8 }, { z: 1.18 }, { z: 0.86 }];
   function inStep(dt) {
     const e = (r) => 1 - Math.exp(-dt * r);
     hu.t.value += still ? 0 : dt;

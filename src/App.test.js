@@ -56,7 +56,7 @@ test('shows who Glenn is, every project and how to reach him straight away', asy
   await start();
   expect(screen.getByRole('heading', { name: 'Glenn Orlanes' })).toBeInTheDocument();
   expect(screen.getByText(/IT student in Cebu/)).toBeInTheDocument();
-  ['Cosima 3D star map', 'ASA Trip planner', 'F1 Predictor Race odds', 'Game Jam Story game'].forEach((name) => {
+  ['Cosima 3D star map', 'ASA Trip planner', 'F1 Predictor Race odds', 'Game Jam Story game', 'hartype API mapper'].forEach((name) => {
     expect(screen.getByRole('button', { name })).toBeInTheDocument();
   });
   expect(screen.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/Kummorrii');
@@ -74,6 +74,17 @@ test('flies into a hollow before showing the project', async () => {
   expect(window.location.hash).toBe('#cosima');
   expect(screen.getByRole('heading', { name: 'Cosima' })).toHaveFocus();
   expect(screen.getByRole('link', { name: 'Open live site' })).toHaveAttribute('href', 'https://project-cosima.vercel.app');
+});
+
+test('hartype has its own hollow, next to the other projects', async () => {
+  const { container } = await start('#hartype');
+  expect(screen.getByRole('heading', { name: 'hartype' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'View code' })).toHaveAttribute('href', 'https://github.com/Kummorrii/hartype');
+  fireEvent.keyDown(window, { key: 'ArrowRight' });
+  expect(window.location.hash).toBe('#cosima');
+  const plates = [...container.querySelectorAll('.plates .plate')];
+  expect(plates).toHaveLength(pages.filter((p) => p.kind === 'hollow').length);
+  plates.forEach((plate) => expect(plate.querySelector('svg > path')).toHaveAttribute('d'));
 });
 
 test('remembers a click made during the flight', async () => {

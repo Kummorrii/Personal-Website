@@ -88,6 +88,23 @@ export const pages = [
     links: [['View code', `${GITHUB}Miksz29/game`]],
   },
   {
+    id: 'hartype',
+    kind: 'hollow',
+    name: 'hartype',
+    what: 'API mapper',
+    accent: '#5CB8FF',
+    art: img('hartype.svg'),
+    lead: 'Turns a browser recording into a typed TypeScript client.',
+    points: [
+      'Finds the real API endpoints among all the images and scripts',
+      'Writes the types and functions for you, in one file',
+      'Compares two recordings to show what changed in the API',
+    ],
+    tools: ['Rust', 'TypeScript', 'clap', 'serde'],
+    note: 'Solo project, 2027. Built with help from Claude while learning Rust.',
+    links: [['View code', `${GITHUB}Kummorrii/hartype`]],
+  },
+  {
     id: 'about',
     kind: 'room',
     name: 'About me',
@@ -242,6 +259,10 @@ export const guide = {
       { text: 'A night shift in that hospital? I’ll wait out here.' },
       { text: 'Glenn made the late-game cutscenes and the lighting.' },
     ],
+    hartype: [
+      { text: 'The browser made 27 requests. Only 2 endpoints mattered. This finds them!' },
+      { text: 'It works offline and never writes down your passwords. I checked.' },
+    ],
     about: [{ text: 'Pick a TV. The big one is Glenn.' }, { text: 'I tried living in one of these. Too much static.' }],
     me: [
       { text: 'That’s the boss! Tap a disc to see that skill in action.' },
@@ -254,9 +275,9 @@ export const guide = {
   },
 };
 
-export const HOLLOWS = [1, 2, 3, 4];
-export const ROOM = 5;
-export const TVS = [6, 7, 8, 9, 10];
+export const HOLLOWS = [1, 2, 3, 4, 5];
+export const ROOM = 6;
+export const TVS = [7, 8, 9, 10, 11];
 export const tvPhotos = {
   me: [img('glenn.webp')],
   hackathon: [1, 2, 3, 4].map((n) => img(`hackathon-${n}.webp`)),

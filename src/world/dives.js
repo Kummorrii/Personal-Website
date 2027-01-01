@@ -2,6 +2,7 @@
 // premultiplied colour, so it can both glow and darken.
 //   k      strength (0-1)      T  seconds since the dive began
 //   which  0 Cosima: stars   1 ASA: route lines   2 F1: speed lines   3 Game Jam: hospital lights
+//          4 hartype: requests down a tunnel
 export const diveShader = `varying vec2 v;uniform float k,T,ar,which;uniform vec2 at;uniform vec3 col;
 float h(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.54);}
 vec4 stars(vec2 c){float r=length(c),an=atan(c.y,c.x)/6.2832+.5;vec3 o=vec3(0.);
@@ -18,7 +19,10 @@ vec4 speed(vec2 c){vec3 o=vec3(0.);for(int l=0;l<3;l++){float L=float(l),n=26.+L
 vec4 ward(vec2 c){float y=abs(c.y)+.03,d=.34/y,lane=abs(c.x)*d,z=fract(d*.55+T*2.4),on=smoothstep(.12,.2,z)*smoothstep(.62,.54,z)*smoothstep(.5,.4,lane)*smoothstep(5.,1.2,d)*smoothstep(.42,.8,d);
  float up=step(0.,c.y);vec3 o=vec3(.62,.86,.76)*on*mix(.12,.8,up)+col*exp(-lane*2.2)*.16*smoothstep(5.,1.,d);
  float dip=max(exp(-pow((T-.24)*13.,2.)),.8*exp(-pow((T-.66)*13.,2.)));return vec4(o*(1.-.8*dip),.45+.4*dip);}
-void main(){vec2 c=(v*2.-1.)*vec2(ar,1.)-at;vec4 o=which<.5?stars(c):which<1.5?routes(c):which<2.5?speed(c):ward(c);gl_FragColor=o*k;}`;
+vec4 requests(vec2 c){vec2 a=abs(c);float r=max(a.x,a.y)+1e-3,s=a.x>a.y?c.y/a.x:c.x/a.y,wall=a.x>a.y?step(0.,c.x):2.+step(0.,c.y),n=s*4.+4.,lane=floor(n)+wall*9.,q=h(vec2(lane,3.)),z=.55/r+T*(2.4+1.6*q),id=floor(z),p=h(vec2(id,lane)),x=fract(z);
+ float bar=smoothstep(.1,.16,x)*smoothstep(.35+.55*p,.29+.55*p,x)*smoothstep(.42,.34,abs(fract(n)-.5))*step(.35,p),hit=step(.88,p);
+ return vec4(mix(col*.4,mix(col,vec3(1.),.6)*1.5,hit)*bar*smoothstep(.1,.55,r),0.);}
+void main(){vec2 c=(v*2.-1.)*vec2(ar,1.)-at;vec4 o=which<.5?stars(c):which<1.5?routes(c):which<2.5?speed(c):which<3.5?ward(c):requests(c);gl_FragColor=o*k;}`;
 
 // The jolt between pages: bands slip sideways, the colours split and a little static shows
 export const glitchShader = `varying vec2 v;uniform sampler2D tex;uniform float g,n,t,ar;

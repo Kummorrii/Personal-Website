@@ -409,6 +409,15 @@ h1:focus {
   letter-spacing: 0.02em;
   padding-bottom: 3%;
 }
+.p4 {
+  --k: #5cb8ff;
+}
+.p4 b {
+  font-stretch: 90%;
+  font-size: 14.5cqw;
+  transform: none;
+  padding-bottom: 1%;
+}
 
 /* Mission panel, inside a hollow */
 .panel {
@@ -663,13 +672,13 @@ h1:focus {
     margin-top: 0.55rem;
   }
   .dock {
-    gap: 0.45rem;
-    padding: 0 1rem;
+    gap: 0.4rem;
+    padding: 0 0.9rem;
   }
   .dock button {
     flex: 1 1 0;
     height: 50px;
-    font-size: 0.78rem;
+    font-size: clamp(0.62rem, 2.9vw, 0.78rem);
     transform: skewX(-10deg);
   }
   .dock button::before,
@@ -1586,7 +1595,7 @@ h1:focus {
 /* Plain version for devices without 3D */
 .flat .plates {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 2rem;
   align-items: center;
   inset: 150px 2.5rem calc(var(--dock) + 10px);
